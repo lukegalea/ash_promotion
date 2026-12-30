@@ -159,12 +159,19 @@ defmodule AshPromotion.ShadowRunner do
 
   # ADR 0077 rule 3: a row the current candidate no longer reproduces is never
   # compared — the recorded result is the truth the candidate is measured on.
-  # An `unknown` was not an answer, so it cannot be reproduced either.
+  # A recorded `unknown` the current still produces IS reproduced (the record
+  # and the behaviour agree), so the residual share can be measured too.
   defp reproduces?({:ok, value}, row) do
     result = row.result || %{}
     recorded = result["value"]
 
     result["status"] == "answered" and equal?(value, recorded)
+  end
+
+  defp reproduces?(:unknown, row) do
+    result = row.result || %{}
+
+    result["status"] == "unknown"
   end
 
   defp reproduces?(_, _), do: false
@@ -187,6 +194,8 @@ defmodule AshPromotion.ShadowRunner do
   end
 
   defp compare({:ok, _}, :unknown, counts), do: {:unknown_candidate, bump(counts, :unknown_candidate)}
+  defp compare(:unknown, {:ok, _}, counts), do: {:unknown_current, bump(counts, :unknown_current)}
+  defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
   defp errored?({:error, _}), do: true
   defp errored?(_), do: false
 
