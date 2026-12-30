@@ -52,11 +52,4 @@ defmodule AshPromotion.Info do
   def purge_cron do
     Application.get_env(:ash_promotion, :purge_cron, "*/10 * * * *")
   end
-
-  defp behaviour(name) do
-    case Application.fetch_env(:ash_promotion, name) do
-      {:ok, module} when is_atom(module) -> {:ok, module}
-      _ -> :error
-    end
-  end
 end

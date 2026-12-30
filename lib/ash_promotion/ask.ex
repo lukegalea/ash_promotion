@@ -159,7 +159,6 @@ defmodule AshPromotion.Ask do
   # never serves, and writes only to the row's shadow lane.
   defp maybe_shadow(_pointer, _seam_row, _packet, _force_shadow? = false), do: :ok
 
-  defp maybe_shadow(_pointer, _seam_row, _packet, true) when is_nil(pointer.shadow_candidate_id), do: :ok
 
   defp maybe_shadow(pointer, seam_row, packet, _force_shadow?) do
     live_shadow? = pointer.live_shadow? || false
