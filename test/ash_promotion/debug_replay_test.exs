@@ -13,6 +13,16 @@ defmodule AshPromotion.DebugReplayTest do
     {:ok, candidate} = Acts.verify(candidate)
     Proposals.set(candidate.proposal["id"], :passed, :approved)
     {:ok, slot} = Acts.build_shadow(slot, candidate)
+
+    run0 =
+      ShadowRun
+      |> Ash.Query.filter(candidate_id: ^candidate.id)
+      |> Ash.read_one!(authorize?: false)
+
+    IO.puts("RUN0 JOURNAL: #{inspect(run0.journal)}")
+    replayed0 = ShadowRunner.replay(run0)
+    IO.puts("REPLAY0: #{inspect(replayed0)}")
+
     {:ok, slot} = Acts.promote(slot, candidate)
 
     {:ok, _} =
