@@ -15,7 +15,10 @@ defmodule Promotion.Test.Acts do
         key: key,
         contract: contract,
         residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}
-      }, action: :open, authorize?: false)
+      },
+      action: :open,
+      authorize?: false
+    )
   end
 
   def propose!(slot, opts \\ []) do
