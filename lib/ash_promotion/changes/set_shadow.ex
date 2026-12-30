@@ -5,6 +5,9 @@ defmodule AshPromotion.Changes.SetShadow do
   and sets the slot's shadow pointer. One shadow per slot — the validation
   refuses a second, and the candidate's transition refuses anything but
   `:draft`.
+
+  The run creation and the candidate flip run in a `before_action` hook: they
+  only execute once the act's validations passed.
   """
 
   use Ash.Resource.Change
@@ -13,32 +16,35 @@ defmodule AshPromotion.Changes.SetShadow do
 
   @impl true
   def change(changeset, _opts, _ctx) do
-    candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
-    slot = changeset.data
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
+      slot = changeset.data
 
-    with {:ok, candidate} <- Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false),
-         {:ok, shadow_run} <-
-           Ash.create(
-             AshPromotion.Info.shadow_run(),
-             %{
-               slot_id: slot.id,
-               candidate_id: candidate.id,
-               candidate_hash: candidate.artifact["content_hash"],
-               contract_digest: slot.contract_digest,
-               journal: seam_range(slot),
-               mode: :replay
-             },
-             authorize?: false
-           ),
-         {:ok, _shadowed} <-
-           Ash.update(candidate, %{}, action: :build_shadow, authorize?: false) do
-      changeset
-      |> Ash.Changeset.change_attribute(:shadow_candidate_id, candidate.id)
-      |> Ash.Changeset.change_attribute(:shadow_run_id, shadow_run.id)
-    else
-      {:error, reason} ->
-        Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
-    end
+      with {:ok, candidate} <- Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false),
+           {:ok, shadow_run} <-
+             Ash.create(
+               AshPromotion.Info.shadow_run(),
+               %{
+                 slot_id: slot.id,
+                 candidate_id: candidate.id,
+                 candidate_hash: candidate.artifact["content_hash"],
+                 contract_digest: slot.contract_digest,
+                 journal: seam_range(slot),
+                 mode: :replay
+               },
+               action: :start,
+               authorize?: false
+             ),
+           {:ok, _shadowed} <-
+             Ash.update(candidate, %{}, action: :build_shadow, authorize?: false) do
+        changeset
+        |> Ash.Changeset.change_attribute(:shadow_candidate_id, candidate.id)
+        |> Ash.Changeset.change_attribute(:shadow_run_id, shadow_run.id)
+      else
+        {:error, reason} ->
+          Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
+      end
+    end)
   end
 
   # The replay range the run will consume: the slot's whole recorded seam so

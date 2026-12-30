@@ -1,7 +1,12 @@
 defmodule AshPromotion.Changes.Swap do
   @moduledoc """
-  The cutover core (invariants I2 re-checks, I4, I5, I7): one conditional update
+  The cutover core (invariant I2 re-checks, I4, I5, I7): one conditional update
   per row, inside the slot act's transaction, with in-act status rechecks.
+
+  The candidate reads, decoder activation and candidate flips run in a
+  `before_action` hook — they only execute once the action's validations passed
+  and the act actually runs — and the slot row's own changes ride the
+  epoch-guarded UPDATE.
 
   Modes:
 
@@ -27,30 +32,26 @@ defmodule AshPromotion.Changes.Swap do
   use Ash.Resource.Change
 
   @impl true
-  def change(changeset, opts, _ctx)
-       when changeset.errors != [] do
-    changeset
-  end
-
-  @impl true
   def change(changeset, opts, _ctx) do
     mode = Keyword.get(opts, :mode, :promote)
 
-    with {:ok, slot_row} <- Ash.get(AshPromotion.Info.slot(), changeset.data.id, authorize?: false),
-         {:ok, entering} <- entering(slot_row, mode),
-         {:ok, outgoing} <- outgoing(slot_row, mode),
-         {:ok, prepared} <- AshPromotion.Kind.prepare(entering, slot: slot_row),
-         :ok <- activate(entering, prepared, slot_row),
-         {:ok, _} <- flip_in(entering, mode, changeset),
-         {:ok, _} <- flip_out(outgoing) do
-      slot_changes(mode, changeset, entering.id, outgoing && outgoing.id)
-    else
-      {:error, reason} ->
-        Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      with {:ok, slot_row} <- Ash.get(AshPromotion.Info.slot(), changeset.data.id, authorize?: false),
+           {:ok, entering} <- entering(slot_row, mode),
+           {:ok, outgoing} <- outgoing(slot_row, mode),
+           {:ok, prepared} <- AshPromotion.Kind.prepare(entering, slot: slot_row),
+           :ok <- activate(entering, prepared, slot_row),
+           {:ok, _} <- flip_in(entering, mode, changeset),
+           {:ok, _} <- flip_out(outgoing) do
+        slot_changes(mode, changeset, entering.id, outgoing && outgoing.id)
+      else
+        {:error, reason} ->
+          Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
 
-      other ->
-        Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: {:swap_failed, other}))
-    end
+        other ->
+          Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: {:swap_failed, other}))
+      end
+    end)
   end
 
   defp entering(slot, :promote), do: candidate(slot.shadow_candidate_id, :shadow)
@@ -99,7 +100,7 @@ defmodule AshPromotion.Changes.Swap do
   end
 
   defp flip_in(candidate, :promote, changeset) do
-    Ash.update!(
+    Ash.update(
       candidate,
       %{promoted_by_id: Ash.Changeset.get_argument(changeset, :promoted_by_id)},
       action: :promote,
@@ -108,7 +109,7 @@ defmodule AshPromotion.Changes.Swap do
   end
 
   defp flip_in(candidate, :rollback, changeset) do
-    Ash.update!(
+    Ash.update(
       candidate,
       %{promoted_by_id: Ash.Changeset.get_argument(changeset, :promoted_by_id)},
       action: :rollback,
@@ -117,13 +118,13 @@ defmodule AshPromotion.Changes.Swap do
   end
 
   defp flip_in(candidate, :demote_by_guard, _changeset) do
-    Ash.update!(candidate, %{promoted_by_id: nil}, action: :rollback, authorize?: false)
+    Ash.update(candidate, %{promoted_by_id: nil}, action: :rollback, authorize?: false)
   end
 
   defp flip_out(nil), do: {:ok, :none}
 
   defp flip_out(candidate) do
-    Ash.update!(candidate, %{}, action: :demote, authorize?: false)
+    Ash.update(candidate, %{}, action: :demote, authorize?: false)
   end
 
   defp slot_changes(:promote, changeset, entering_id, outgoing_id) do
