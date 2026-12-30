@@ -1,0 +1,55 @@
+defmodule AshPromotion.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :ash_promotion,
+      version: @version,
+      elixir: "~> 1.20",
+      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      deps: deps(),
+      description:
+        "One promotion lifecycle for any versioned implementation: a slot serves one current candidate and changes only by promotion.",
+      package: [
+        licenses: ["MIT"],
+        files: ~w(lib mix.exs README.md CHANGELOG.md usage-rules.md LICENSE)
+      ],
+      docs: [main: "readme", extras: ["README.md", "usage-rules.md"]]
+    ]
+  end
+
+  def application do
+    [extra_applications: [:logger, :crypto]]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
+  defp deps do
+    [
+      {:spark, "~> 2.7"},
+      {:ash, "~> 3.42"},
+      {:ash_state_machine, "~> 0.2"},
+      {:ash_oban, "~> 0.10"},
+      {:jason, "~> 1.4"},
+      # RFC 8785 canonical JSON, for the contract digest and journal digests.
+      {:jcs, "~> 0.2"},
+      # Optional integrations. A host that instantiates the fragments without
+      # them compiles and tests with none of these loaded.
+      {:ash_rules, github: "lukegalea/ash_rules", optional: true},
+      {:ash_decisions, github: "lukegalea/ash_decisions", optional: true},
+      {:ash_events_projections, github: "lukegalea/ash_events_projections", optional: true},
+      {:ash_judgments, github: "lukegalea/ash_judgments", optional: true},
+      {:ash_versions, github: "lukegalea/ash_versions", optional: true},
+      {:ash_agent, github: "lukegalea/ash_agent", optional: true},
+      {:ash_postgres, "~> 2.16", only: :test},
+      {:oban, "~> 2.19", only: :test},
+      {:stream_data, "~> 1.1", only: [:dev, :test]},
+      {:ex_doc, "~> 0.38", only: :dev, runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+    ]
+  end
+end

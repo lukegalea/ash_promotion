@@ -1,0 +1,12 @@
+/_build/
+/deps/
+/.mix/
+/.hex/
+/.cache/
+/.home/
+/.host-path
+erl_crash.dump
+/tmp/
+/.expert/
+/devenv/
+.elixir_ls

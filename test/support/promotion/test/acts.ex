@@ -1,0 +1,120 @@
+defmodule Promotion.Test.Acts do
+  @moduledoc """
+  Thin wrappers over the slot acts that unwrap `AshPromotion.Error` so tests
+  assert the refusal tuples directly: every act returns `{:ok, record}` or
+  `{:error, refusal_tuple}`.
+  """
+
+  alias AshPromotion.Error
+  alias Promotion.Test.{Candidate, ShadowRun, Slot}
+
+  def open_slot!(key, contract \\ %{}) do
+    Ash.create!(Slot, %{key: key, contract: contract, residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}}, action: :open, authorize?: false)
+  end
+
+  def propose!(slot, opts \\ []) do
+    n = System.unique_integer([:positive])
+
+    artifact = %{
+      "type" => opts[:type] || "model_profile",
+      "key" => opts[:artifact_key] || slot.key,
+      "version" => n,
+      "content_hash" => opts[:hash] || "hash-#{n}",
+      "locator" =>
+        opts[:locator] || %{
+          "answers" => %{
+            "__unknown__" => true
+          }
+        }
+    }
+
+    Ash.create!(
+      Candidate,
+      %{
+        slot_id: slot.id,
+        kind: opts[:kind] || :model,
+        artifact: artifact,
+        claim: opts[:claim] || :equivalent,
+        decoder: opts[:decoder] || Promotion.Test.Decoder,
+        decoder_opts: opts[:decoder_opts] || %{},
+        proposal: %{"resource" => "test.Proposal", "id" => opts[:proposal_id] || "p-#{n}", "digest" => "digest-#{n}"},
+        parent_candidate_id: opts[:parent],
+        needs: opts[:needs] || [],
+        acceptance: opts[:acceptance],
+        manifest_digest: opts[:manifest_digest]
+      },
+      action: :propose,
+      authorize?: false
+    )
+  end
+
+  def verify(candidate) do
+    unwrap(Ash.update(candidate, :verify, %{}, authorize?: false))
+  end
+
+  def build_shadow(slot, candidate) do
+    unwrap(Ash.update(slot, :build_shadow, %{candidate_id: candidate.id}, authorize?: false))
+  end
+
+  def promote(slot, candidate, opts \\ []) do
+    unwrap(
+      Ash.update(
+        slot,
+        :promote,
+        %{
+          candidate_id: candidate.id,
+          guard: opts[:guard],
+          promoted_by_id: opts[:by] || nil
+        },
+        authorize?: false
+      )
+    )
+  end
+
+  def rollback(slot, opts \\ []) do
+    unwrap(Ash.update(slot, :rollback, %{promoted_by_id: opts[:by] || nil}, authorize?: false))
+  end
+
+  def purge(slot) do
+    unwrap(Ash.update(slot, :purge, %{}, authorize?: false))
+  end
+
+  def demote_by_guard(slot) do
+    unwrap(Ash.update(slot, :demote_by_guard, %{}, authorize?: false))
+  end
+
+  def start_shadow_run!(slot, candidate, journal \\ %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 0, "n" => 0}) do
+    Ash.create!(
+      ShadowRun,
+      %{
+        slot_id: slot.id,
+        candidate_id: candidate.id,
+        candidate_hash: candidate.artifact["content_hash"],
+        contract_digest: slot.contract_digest,
+        journal: journal,
+        mode: :replay
+      },
+      action: :start,
+      authorize?: false
+    )
+  end
+
+  def complete_shadow_run!(run, counts, gate, opts \\ []) do
+    Ash.update!(
+      run,
+      :complete,
+      %{
+        counts: counts,
+        examples: opts[:examples] || %{diverge: [], unreproducible: []},
+        gate: gate,
+        gate_reasons: opts[:reasons] || [],
+        complete: true,
+        journal: Map.merge(run.journal || %{}, %{"digest" => opts[:digest] || "digest"})
+      },
+      authorize?: false
+    )
+  end
+
+  defp unwrap({:ok, record}), do: {:ok, record}
+  defp unwrap({:error, error}), do: {:error, Error.from(error)}
+end

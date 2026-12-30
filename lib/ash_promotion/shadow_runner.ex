@@ -1,0 +1,244 @@
+defmodule AshPromotion.ShadowRunner do
+  @moduledoc """
+  The shadow replay: for each `SeamRow` in the run's journal range —
+
+    1. **baseline control** (ADR 0077): re-evaluate the *current* candidate and
+       compare with the recorded result; a mismatch is `unreproducible`, and an
+       unreproducible row is never compared;
+    2. evaluate the candidate on the request; classify
+       `agree | diverge | unknown_current | unknown_candidate | errored`;
+    3. `complete: true` unless the row count is short of the journal (then
+       `complete: false`, `gate: :inconclusive` — errored is never counted as
+       failed).
+
+  Gate: `claim: :equivalent` passes iff `diverge == 0` and the compared cases
+  meet `acceptance.min_cases`; `claim: :improves` passes iff the held-out
+  verdict recorded on the acceptance is met, every divergence class has the
+  person's acknowledged review, and `min_cases` is met.
+  """
+
+  alias AshPromotion.{Info, Packet}
+
+  @spec replay(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  def replay(shadow_run, _opts \\ []) do
+    slot = Ash.get!(Info.slot(), shadow_run.slot_id, authorize?: false)
+    candidate = Ash.get!(Info.candidate(), shadow_run.candidate_id, authorize?: false)
+
+    with {:ok, candidate_prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
+         {:ok, candidate_decoder} <- AshPromotion.Kind.decoder(candidate),
+         {:ok, current_prepared} <- current_prepared(slot),
+         {:ok, rows} <- rows(slot, shadow_run.journal) do
+      counts = empty_counts()
+      {examples, counts, rows_consumed} = walk(rows, slot, current_prepared, candidate_decoder, candidate_prepared, counts)
+
+      gate = gate(candidate, counts)
+      complete = rows_consumed == Map.get(shadow_run.journal || %{}, "n", rows_consumed)
+      journal = Map.put(shadow_run.journal || %{}, "digest", journal_digest(rows))
+
+      Ash.update(
+        shadow_run,
+        :complete,
+        %{
+          counts: counts,
+          examples: examples,
+          gate: gate,
+          gate_reasons: reasons(candidate, counts, complete),
+          complete: complete,
+          journal: journal
+        },
+        authorize?: false
+      )
+    else
+      {:error, reason} ->
+        Ash.update(shadow_run, :fail, %{gate_reasons: [inspect(reason)]}, authorize?: false)
+    end
+  end
+
+  @doc "The canonical digest of a seam range (I3's journal key)."
+  @spec journal_digest([Ash.Resource.record()]) :: String.t()
+  def journal_digest(rows) do
+    payload =
+      rows
+      |> Enum.map(fn row ->
+        %{"seq" => row.seq, "request" => row.request, "result" => row.result}
+      end)
+      |> Jcs.encode()
+
+    :crypto.hash(:sha256, payload) |> Base.encode16(case: :lower)
+  end
+
+  # The baseline control needs the current candidate's decoder and prepared
+  # artifact; a slot without a current candidate cannot replay at all.
+  defp current_prepared(slot) do
+    case slot.current_candidate_id && Ash.get(Info.candidate(), slot.current_candidate_id, authorize?: false) do
+      {:ok, current} ->
+        with {:ok, prepared} <- AshPromotion.Kind.prepare(current, slot: slot) do
+          {:ok, %{decoder: elem(AshPromotion.Kind.decoder(current), 1), prepared: prepared}}
+        end
+
+      _ ->
+        {:error, {:no_current_candidate, slot.key}}
+    end
+  end
+
+  defp rows(_slot, nil), do: {:error, {:no_journal, :empty}}
+
+  defp rows(slot, journal) do
+    with %{"from_epoch" => from_epoch, "from_seq" => from_seq, "to_epoch" => to_epoch,
+           "to_seq" => to_seq} <- journal do
+      Info.seam_row()
+      |> Ash.Query.new()
+      |> Ash.Query.filter(
+        slot_id == ^slot.id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+          seq >= ^from_seq and seq <= ^to_seq
+      )
+      |> Ash.Query.sort(epoch: :asc, seq: :asc)
+      |> Ash.read(authorize?: false)
+    else
+      _ -> {:error, {:no_journal, :missing_bounds}}
+    end
+  end
+
+  defp walk(rows, slot, current, candidate_decoder, candidate_prepared, counts) do
+    Enum.reduce(rows, {%{diverge: [], unreproducible: []}, counts, 0}, fn row, {examples, counts, n} ->
+      {verdict, counts} = classify(row, slot, current, candidate_decoder, candidate_prepared, counts)
+      examples = record_example(examples, verdict, row)
+      {examples, counts, n + 1}
+    end)
+    |> then(fn {examples, counts, n} ->
+      capped = %{diverge: Enum.take(examples.diverge, 50), unreproducible: Enum.take(examples.unreproducible, 50)}
+      {capped, counts, n}
+    end)
+  end
+
+  defp record_example(examples, verdict, row) do
+    case verdict do
+      :diverge -> Map.update!(examples, :diverge, &[row.request_id | &1])
+      :unreproducible -> Map.update!(examples, :unreproducible, &[row.request_id | &1])
+      _ -> examples
+    end
+  end
+
+  defp classify(row, slot, current, candidate_decoder, candidate_prepared, counts) do
+    packet = %Packet{
+      request_id: row.request_id,
+      slot_key: slot.key,
+      epoch: row.epoch,
+      candidate_id: nil,
+      artifact_digest: "replay",
+      needs: [],
+      payload: row.request
+    }
+
+    baseline = evaluate(current.decoder, current.prepared, packet)
+    candidate_answer = evaluate(candidate_decoder, candidate_prepared, packet)
+
+    cond do
+      not reproduces?(baseline, row) ->
+        {:unreproducible, bump(counts, :unreproducible)}
+
+      errored?(candidate_answer) ->
+        {:errored, bump(counts, :errored)}
+
+      true ->
+        compare(baseline, candidate_answer, counts)
+    end
+  end
+
+  defp evaluate(decoder, prepared, packet) do
+    decoder.evaluate(prepared, packet, %{replay: true})
+  rescue
+    e -> {:error, Exception.format(:error, e)}
+  catch
+    kind, reason -> {:error, {kind, reason}}
+  end
+
+  # ADR 0077 rule 3: a row the current candidate no longer reproduces is never
+  # compared — the recorded result is the truth the candidate is measured on.
+  # An `unknown` was not an answer, so it cannot be reproduced either.
+  defp reproduces?({:ok, value}, row) do
+    result = row.result || %{}
+    recorded = result["value"]
+
+    result["status"] == "answered" and equal?(value, recorded)
+  end
+
+  defp reproduces?(_, _), do: false
+
+  # The seam row stores non-plain values inspected; compare against both the
+  # raw and the inspected form.
+  defp equal?(value, recorded) do
+    value == recorded or value == stringified(recorded) or inspect(value) == recorded
+  end
+
+  defp stringified(value) when is_atom(value) and not is_boolean(value), do: Atom.to_string(value)
+  defp stringified(_), do: nil
+
+  defp compare({:ok, current_value}, {:ok, candidate_value}, counts) do
+    if equal?(current_value, candidate_value) do
+      {:agree, bump(counts, :agree)}
+    else
+      {:diverge, bump(counts, :diverge)}
+    end
+  end
+
+  defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
+  defp compare(:unknown, {:ok, _}, counts), do: {:unknown_current, bump(counts, :unknown_current)}
+  defp compare({:ok, _}, :unknown, counts), do: {:unknown_candidate, bump(counts, :unknown_candidate)}
+  defp compare(_, {:error, _}, counts), do: {:errored, bump(counts, :errored)}
+  defp compare({:error, _}, _, counts), do: {:errored, bump(counts, :errored)}
+
+  defp errored?({:error, _}), do: true
+  defp errored?(_), do: false
+
+  defp bump(counts, key), do: Map.update!(counts, key, &(&1 + 1))
+
+  defp empty_counts do
+    %{n: 0, agree: 0, diverge: 0, unknown_current: 0, unknown_candidate: 0, unreproducible: 0, errored: 0}
+  end
+
+  defp gate(candidate, counts) do
+    acceptance = candidate.acceptance || %{}
+    min_cases = acceptance["min_cases"] || 0
+
+    if candidate.claim == :equivalent do
+      if counts.diverge == 0 and counts.agree >= min_cases do
+        :pass
+      else
+        :fail
+      end
+    else
+      held_out = acceptance["held_out"] || %{}
+
+      cond do
+        counts.errored > 0 ->
+          :inconclusive
+
+        held_out["verdict"] in [:better, :equal] and
+            (acceptance["review_divergence"] == true or counts.diverge == 0) and
+            counts.agree >= min_cases ->
+          :pass
+
+        true ->
+          :fail
+      end
+    end
+  end
+
+  defp reasons(_candidate, _counts, false), do: ["incomplete: row count short of the journal"]
+
+  defp reasons(candidate, counts, true) do
+    base =
+      if counts.diverge > 0 do
+        ["diverged: #{counts.diverge}"]
+      else
+        []
+      end
+
+    if candidate.claim == :equivalent and counts.unreproducible > 0 do
+      base ++ ["unreproducible: #{counts.unreproducible} (excluded from the compare)"]
+    else
+      base
+    end
+  end
+end

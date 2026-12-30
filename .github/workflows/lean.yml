@@ -1,0 +1,44 @@
+# The pull-request checks: the static list (scripts/pre-ci) and the tests on
+# one toolchain, through the ci-kit reusable library job with a Postgres
+# service (the fragments are instantiated by a test host on ash_postgres).
+# A package release needs this workflow green on main; that green run is the
+# gate of record a host pins.
+name: Lean CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+  issues: write
+
+# A newer push to a pull request supersedes the run in progress.
+concurrency:
+  group: lean-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lib:
+    uses: lukegalea/ci-kit/.github/workflows/elixir-lib.yml@v1
+    with:
+      postgres: true
+      postgres-image: "postgres:18"
+      pre-ci-script: scripts/pre-ci
+
+  # The only required check. A suite that was skipped, failed or cancelled turns it red.
+  gate:
+    if: always()
+    needs: [lib]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -c 'map_values(.result)' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null || {
+            echo "A suite did not succeed."
+            exit 1
+          }
