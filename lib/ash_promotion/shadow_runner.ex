@@ -19,6 +19,8 @@ defmodule AshPromotion.ShadowRunner do
 
   alias AshPromotion.{Info, Packet}
 
+  require Ash.Expr
+
   @spec replay(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
   def replay(shadow_run, _opts \\ []) do
     slot = Ash.get!(Info.slot(), shadow_run.slot_id, authorize?: false)
