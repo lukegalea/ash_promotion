@@ -110,7 +110,8 @@ defmodule AshPromotion.ShadowRunTest do
 
   describe "the :fail act" do
     test "errored is inconclusive and never a compare" do
-      {slot, _candidate} = promoted_slot("shadow-run.fail", %{Jcs.encode(%{"q" => 1}) => "routine"})
+      {slot, _candidate} =
+        promoted_slot("shadow-run.fail", %{Jcs.encode(%{"q" => 1}) => "routine"})
 
       rival = Acts.propose!(slot)
       run = Acts.start_shadow_run!(slot, rival, journal(0))

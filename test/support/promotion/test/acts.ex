@@ -9,7 +9,13 @@ defmodule Promotion.Test.Acts do
   alias Promotion.Test.{Candidate, ShadowRun, Slot}
 
   def open_slot!(key, contract \\ %{}) do
-    Ash.create!(Slot, %{key: key, contract: contract, residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}}, action: :open, authorize?: false)
+    Ash.create!(
+      Slot,
+      %{
+        key: key,
+        contract: contract,
+        residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}
+      }, action: :open, authorize?: false)
   end
 
   def propose!(slot, opts \\ []) do
@@ -21,11 +27,12 @@ defmodule Promotion.Test.Acts do
       "version" => n,
       "content_hash" => opts[:hash] || "hash-#{n}",
       "locator" =>
-        opts[:locator] || %{
-          "answers" => %{
-            "__unknown__" => true
+        opts[:locator] ||
+          %{
+            "answers" => %{
+              "__unknown__" => true
+            }
           }
-        }
     }
 
     Ash.create!(
@@ -37,7 +44,11 @@ defmodule Promotion.Test.Acts do
         claim: opts[:claim] || :equivalent,
         decoder: opts[:decoder] || Promotion.Test.Decoder,
         decoder_opts: opts[:decoder_opts] || %{},
-        proposal: %{"resource" => "test.Proposal", "id" => opts[:proposal_id] || "p-#{n}", "digest" => "digest-#{n}"},
+        proposal: %{
+          "resource" => "test.Proposal",
+          "id" => opts[:proposal_id] || "p-#{n}",
+          "digest" => "digest-#{n}"
+        },
         parent_candidate_id: opts[:parent],
         needs: opts[:needs] || [],
         acceptance: opts[:acceptance],
@@ -53,7 +64,9 @@ defmodule Promotion.Test.Acts do
   end
 
   def build_shadow(slot, candidate) do
-    unwrap(Ash.update(slot, %{candidate_id: candidate.id}, action: :build_shadow, authorize?: false))
+    unwrap(
+      Ash.update(slot, %{candidate_id: candidate.id}, action: :build_shadow, authorize?: false)
+    )
   end
 
   def promote(slot, candidate, opts \\ []) do
@@ -72,7 +85,9 @@ defmodule Promotion.Test.Acts do
   end
 
   def rollback(slot, opts \\ []) do
-    unwrap(Ash.update(slot, %{promoted_by_id: opts[:by] || nil}, action: :rollback, authorize?: false))
+    unwrap(
+      Ash.update(slot, %{promoted_by_id: opts[:by] || nil}, action: :rollback, authorize?: false)
+    )
   end
 
   def purge(slot) do
@@ -83,7 +98,11 @@ defmodule Promotion.Test.Acts do
     unwrap(Ash.update(slot, %{}, action: :demote_by_guard, authorize?: false))
   end
 
-  def start_shadow_run!(slot, candidate, journal \\ %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 0, "n" => 0}) do
+  def start_shadow_run!(
+        slot,
+        candidate,
+        journal \\ %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 0, "n" => 0}
+      ) do
     Ash.create!(
       ShadowRun,
       %{

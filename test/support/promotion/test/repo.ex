@@ -8,7 +8,6 @@ defmodule Promotion.Test.Repo do
     otp_app: :ash_promotion,
     adapter: Ecto.Adapters.Postgres
 
-
   @ddl Path.join(__DIR__, "ddl.sql")
 
   def ensure_started do
@@ -19,7 +18,11 @@ defmodule Promotion.Test.Repo do
       {:ok, nil}
     else
       ensure_database(config)
-      Supervisor.start_link([{__MODULE__, start_opts}], strategy: :one_for_one, name: __MODULE__.Sup)
+
+      Supervisor.start_link([{__MODULE__, start_opts}],
+        strategy: :one_for_one,
+        name: __MODULE__.Sup
+      )
     end
   end
 

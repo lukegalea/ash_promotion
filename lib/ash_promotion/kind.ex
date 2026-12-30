@@ -59,7 +59,9 @@ defmodule AshPromotion.Kind do
 
   @doc "The default decoder module for `kind`, or {:error, {:no_decoder, kind}}."
   @spec for(atom()) :: {:ok, module()} | {:error, {:no_decoder, atom()}}
-  def for(kind) when is_map_key(@default_decoders, kind), do: {:ok, Map.fetch!(@default_decoders, kind)}
+  def for(kind) when is_map_key(@default_decoders, kind),
+    do: {:ok, Map.fetch!(@default_decoders, kind)}
+
   def for(kind), do: {:error, {:no_decoder, kind}}
 
   @doc """
@@ -69,7 +71,7 @@ defmodule AshPromotion.Kind do
   """
   @spec decoder(Ash.Resource.record()) :: {:ok, module()} | {:error, term()}
   def decoder(candidate) do
-    module = candidate.decoder || (kind_default(candidate.kind))
+    module = candidate.decoder || kind_default(candidate.kind)
 
     cond do
       is_nil(module) ->

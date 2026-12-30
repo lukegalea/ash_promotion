@@ -17,7 +17,11 @@ defmodule AshPromotion.Changes.Verify do
       evidence = artifact_digest(candidate.artifact)
       record_check(candidate, :passed, evidence)
 
-      Ash.Changeset.force_change_attribute(changeset, :prepared_hash, candidate.artifact["content_hash"])
+      Ash.Changeset.force_change_attribute(
+        changeset,
+        :prepared_hash,
+        candidate.artifact["content_hash"]
+      )
     else
       {:error, reason} ->
         record_check(candidate, :errored, nil)
@@ -75,5 +79,4 @@ defmodule AshPromotion.Changes.Verify do
   defp artifact_digest(artifact) when is_map(artifact) do
     artifact["content_hash"] || inspect(artifact)
   end
-
 end

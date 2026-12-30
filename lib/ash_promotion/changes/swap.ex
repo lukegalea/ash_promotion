@@ -36,7 +36,8 @@ defmodule AshPromotion.Changes.Swap do
     mode = Keyword.get(opts, :mode, :promote)
 
     Ash.Changeset.before_action(changeset, fn changeset ->
-      with {:ok, slot_row} <- Ash.get(AshPromotion.Info.slot(), changeset.data.id, authorize?: false),
+      with {:ok, slot_row} <-
+             Ash.get(AshPromotion.Info.slot(), changeset.data.id, authorize?: false),
            {:ok, entering} <- entering(slot_row, mode),
            {:ok, outgoing} <- outgoing(slot_row, mode),
            {:ok, prepared} <- AshPromotion.Kind.prepare(entering, slot: slot_row),
@@ -49,7 +50,10 @@ defmodule AshPromotion.Changes.Swap do
           Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
 
         other ->
-          Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: {:swap_failed, other}))
+          Ash.Changeset.add_error(
+            changeset,
+            AshPromotion.Error.exception(reason: {:swap_failed, other})
+          )
       end
     end)
   end
@@ -76,7 +80,8 @@ defmodule AshPromotion.Changes.Swap do
   defp candidate(nil, _expected), do: {:error, {:no_candidate, nil}}
 
   defp candidate(candidate_id, expected) do
-    with {:ok, candidate} <- Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false) do
+    with {:ok, candidate} <-
+           Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false) do
       if candidate.status == expected do
         {:ok, candidate}
       else

@@ -48,7 +48,8 @@ defmodule AshPromotion.KindRuleTest do
 
         payload = %{"premium" => true, "escalated" => true, "high_value" => true}
 
-        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) == {:ok, "review"}
+        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) ==
+                 {:ok, "review"}
       end
 
       test "a compliant rule maps through the outcome map" do
@@ -56,7 +57,8 @@ defmodule AshPromotion.KindRuleTest do
 
         payload = %{"premium" => true, "escalated" => false, "high_value" => false}
 
-        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) == {:ok, "routine"}
+        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) ==
+                 {:ok, "routine"}
       end
 
       test "a fact absent with missing: :unknown stays unknown (I9)" do
@@ -80,7 +82,6 @@ defmodule AshPromotion.KindRuleTest do
       assert AshPromotion.Kind.Rule.agree?("routine", "routine", %{})
       refute AshPromotion.Kind.Rule.agree?("routine", "review", %{})
     end
-
   end
 
   # A minimal bundle in the IR's JSON shape: one rule that fires

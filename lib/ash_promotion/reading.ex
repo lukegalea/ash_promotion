@@ -14,7 +14,15 @@ defmodule AshPromotion.Reading do
 
   @spec compute([Ash.Resource.record()], map() | nil) :: map()
   def compute([], _prev) do
-    %{asks: 0, unknown_share: 0.0, residual_share: 0.0, p50_us: nil, p99_us: nil, left_shift: 0.0, drift: nil}
+    %{
+      asks: 0,
+      unknown_share: 0.0,
+      residual_share: 0.0,
+      p50_us: nil,
+      p99_us: nil,
+      left_shift: 0.0,
+      drift: nil
+    }
   end
 
   def compute(rows, _prev) do
@@ -22,7 +30,10 @@ defmodule AshPromotion.Reading do
     unknown = count(rows, &unknown?/1)
     residual = count(rows, &residual?/1)
     settled = count(rows, &settled?/1)
-    latencies = rows |> Enum.map(&Map.get(&1, :latency_us)) |> Enum.reject(&is_nil/1) |> Enum.sort()
+
+    latencies =
+      rows |> Enum.map(&Map.get(&1, :latency_us)) |> Enum.reject(&is_nil/1) |> Enum.sort()
+
     diverged = count(rows, &diverged?/1)
     shadowed = count(rows, &shadowed?/1)
 
@@ -39,7 +50,7 @@ defmodule AshPromotion.Reading do
 
   defp count(rows, pred), do: Enum.count(rows, pred)
 
-  defp unknown?(row), do: (Map.get(row.result || %{}, "status") == "unknown")
+  defp unknown?(row), do: Map.get(row.result || %{}, "status") == "unknown"
 
   defp residual?(row), do: Map.get(row.result || %{}, "residual") != nil
 

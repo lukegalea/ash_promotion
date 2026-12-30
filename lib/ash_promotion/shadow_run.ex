@@ -46,7 +46,9 @@ defmodule AshPromotion.ShadowRun do
 
     create :start do
       primary? true
+
       description "The slot's :build_shadow act opens the run, keyed to candidate hash + contract digest."
+
       accept [
         :slot_id,
         :candidate_id,
@@ -70,12 +72,13 @@ defmodule AshPromotion.ShadowRun do
       require_atomic? false
       description "Direct completion path (tests and hosts that replay synchronously)."
       accept [:counts, :examples, :gate, :gate_reasons, :complete, :journal]
-
     end
 
     update :fail do
       require_atomic? false
+
       description "The replay errored: `complete: false`, `gate: :inconclusive` — never a compare."
+
       accept [:gate_reasons]
 
       change AshPromotion.Changes.FailShadowRun
@@ -98,6 +101,7 @@ defmodule AshPromotion.ShadowRun do
     attribute :candidate_hash, :string do
       allow_nil? false
       public? true
+
       description "The artifact content hash the run measured; a promote under another hash is stale (I3)."
     end
 
@@ -109,6 +113,7 @@ defmodule AshPromotion.ShadowRun do
 
     attribute :journal, :map do
       public? true
+
       description "%{from_epoch, from_seq, to_epoch, to_seq, digest, n} — the seam range consumed."
     end
 
@@ -120,6 +125,7 @@ defmodule AshPromotion.ShadowRun do
 
     attribute :counts, :map do
       public? true
+
       description """
       %{n, reproduced, agree, diverge, unknown_current, unknown_candidate,
       unreproducible, errored}

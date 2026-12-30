@@ -4,7 +4,15 @@ defmodule AshPromotion.Packet do
   which candidate and artifact answered, and what the decoder declared it needs.
   """
 
-  @enforce_keys [:request_id, :slot_key, :epoch, :candidate_id, :artifact_digest, :needs, :payload]
+  @enforce_keys [
+    :request_id,
+    :slot_key,
+    :epoch,
+    :candidate_id,
+    :artifact_digest,
+    :needs,
+    :payload
+  ]
   defstruct [:request_id, :slot_key, :epoch, :candidate_id, :artifact_digest, :needs, :payload]
 
   @type t :: %__MODULE__{

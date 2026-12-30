@@ -20,7 +20,8 @@ defmodule AshPromotion.Changes.SetShadow do
       candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
       slot = changeset.data
 
-      with {:ok, candidate} <- Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false),
+      with {:ok, candidate} <-
+             Ash.get(AshPromotion.Info.candidate(), candidate_id, authorize?: false),
            {:ok, shadow_run} <-
              Ash.create(
                AshPromotion.Info.shadow_run(),
@@ -93,7 +94,13 @@ defmodule AshPromotion.Changes.SetShadow do
         "n" => n
       }
     else
-      %{"from_epoch" => slot.epoch, "from_seq" => 1, "to_epoch" => slot.epoch, "to_seq" => 0, "n" => 0}
+      %{
+        "from_epoch" => slot.epoch,
+        "from_seq" => 1,
+        "to_epoch" => slot.epoch,
+        "to_seq" => 0,
+        "n" => 0
+      }
     end
   end
 end

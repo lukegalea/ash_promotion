@@ -15,7 +15,8 @@ defmodule AshPromotion.Changes.Purge do
     Ash.Changeset.before_action(changeset, fn changeset ->
       slot = changeset.data
 
-      with {:ok, candidate} <- Ash.get(AshPromotion.Info.candidate(), slot.retired_candidate_id, authorize?: false),
+      with {:ok, candidate} <-
+             Ash.get(AshPromotion.Info.candidate(), slot.retired_candidate_id, authorize?: false),
            {:ok, prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
            {:ok, decoder} <- AshPromotion.Kind.decoder(candidate),
            :ok <- soft_release(candidate, prepared, decoder, slot),
@@ -29,7 +30,11 @@ defmodule AshPromotion.Changes.Purge do
   end
 
   defp soft_release(candidate, prepared, decoder, slot) do
-    case decoder.release(prepared, %{slot: slot, candidate: candidate, decoder_opts: candidate.decoder_opts}) do
+    case decoder.release(prepared, %{
+           slot: slot,
+           candidate: candidate,
+           decoder_opts: candidate.decoder_opts
+         }) do
       :ok -> :ok
       {:ok, :ok} -> :ok
       {:error, reason} -> {:error, reason}

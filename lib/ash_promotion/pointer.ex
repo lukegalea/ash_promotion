@@ -79,11 +79,11 @@ defmodule AshPromotion.Pointer do
       artifact: current && Map.get(current, :artifact),
       prepared: current && Map.get(current, :prepared),
       decoder: current && Map.get(current, :decoder),
-      decoder_opts: current && Map.get(current, :decoder_opts) || %{},
+      decoder_opts: (current && Map.get(current, :decoder_opts)) || %{},
       shadow_candidate_id: slot.shadow_candidate_id,
       shadow_prepared: shadow && Map.get(shadow, :prepared),
       shadow_decoder: shadow && Map.get(shadow, :decoder),
-      shadow_decoder_opts: shadow && Map.get(shadow, :decoder_opts) || %{},
+      shadow_decoder_opts: (shadow && Map.get(shadow, :decoder_opts)) || %{},
       live_shadow?: shadow && Map.get(shadow, :live_shadow?, false),
       journal: slot.journal,
       residual_route: slot.residual_route
@@ -147,7 +147,8 @@ defmodule AshPromotion.Pointer do
   defp shadow_prepared(%{shadow_candidate_id: nil}), do: nil
 
   defp shadow_prepared(slot) do
-    with {:ok, shadow_candidate} <- Ash.get(Info.candidate(), slot.shadow_candidate_id, authorize?: false),
+    with {:ok, shadow_candidate} <-
+           Ash.get(Info.candidate(), slot.shadow_candidate_id, authorize?: false),
          %{prepared: prepared, decoder: decoder} <- prepared(slot, slot.shadow_candidate_id) do
       live? = decoder && function_exported?(decoder, :live_shadow?, 0) && decoder.live_shadow?()
 

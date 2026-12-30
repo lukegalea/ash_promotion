@@ -33,7 +33,11 @@ defmodule AshPromotion.Validations.ZeroInFlight do
 
   defp external_references(decoder, retired, prepared, slot) do
     if function_exported?(decoder, :references, 2) do
-      decoder.references(prepared, %{slot: slot, candidate: retired, decoder_opts: retired.decoder_opts})
+      decoder.references(prepared, %{
+        slot: slot,
+        candidate: retired,
+        decoder_opts: retired.decoder_opts
+      })
     else
       0
     end

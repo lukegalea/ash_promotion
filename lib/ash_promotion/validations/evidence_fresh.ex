@@ -71,8 +71,10 @@ defmodule AshPromotion.Validations.EvidenceFresh do
     AshPromotion.Info.shadow_run()
     |> Ash.Query.new()
     |> Ash.Query.filter(
-      expr(candidate_id == ^candidate_id and candidate_hash == ^candidate_hash and
-            contract_digest == ^contract_digest and complete == true)
+      expr(
+        candidate_id == ^candidate_id and candidate_hash == ^candidate_hash and
+          contract_digest == ^contract_digest and complete == true
+      )
     )
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(1)
@@ -84,8 +86,14 @@ defmodule AshPromotion.Validations.EvidenceFresh do
   defp journal_fresh?(slot, run) do
     journal = run.journal || %{}
 
-    with %{"from_epoch" => from_epoch, "from_seq" => from_seq, "to_epoch" => to_epoch,
-           "to_seq" => to_seq, "digest" => digest, "n" => n} <- journal,
+    with %{
+           "from_epoch" => from_epoch,
+           "from_seq" => from_seq,
+           "to_epoch" => to_epoch,
+           "to_seq" => to_seq,
+           "digest" => digest,
+           "n" => n
+         } <- journal,
          {:ok, rows} <- seam_rows(slot, from_epoch, from_seq, to_epoch, to_seq),
          true <- length(rows) == n,
          true <- AshPromotion.ShadowRunner.journal_digest(rows) == digest do
@@ -101,8 +109,10 @@ defmodule AshPromotion.Validations.EvidenceFresh do
     AshPromotion.Info.seam_row()
     |> Ash.Query.new()
     |> Ash.Query.filter(
-      expr(slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
-             seq >= ^from_seq and seq <= ^to_seq)
+      expr(
+        slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+          seq >= ^from_seq and seq <= ^to_seq
+      )
     )
     |> Ash.read(authorize?: false)
   end

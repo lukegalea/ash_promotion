@@ -7,7 +7,14 @@ defmodule AshPromotion.Stage do
   """
 
   @type position ::
-          :observed | :proposed | :verified | :shadow | :active | :retired | :released | :withdrawn
+          :observed
+          | :proposed
+          | :verified
+          | :shadow
+          | :active
+          | :retired
+          | :released
+          | :withdrawn
 
   @spec of(Ash.Resource.record(), Ash.Resource.record() | nil) :: position()
   def of(_slot, nil), do: :observed
@@ -23,6 +30,7 @@ defmodule AshPromotion.Stage do
   end
 
   defp verified?(candidate) do
-    candidate.prepared_hash != nil and candidate.prepared_hash == candidate.artifact["content_hash"]
+    candidate.prepared_hash != nil and
+      candidate.prepared_hash == candidate.artifact["content_hash"]
   end
 end

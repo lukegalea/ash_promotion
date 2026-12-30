@@ -159,7 +159,6 @@ defmodule AshPromotion.Ask do
   # never serves, and writes only to the row's shadow lane.
   defp maybe_shadow(_pointer, _seam_row, _packet, _force_shadow? = false), do: :ok
 
-
   defp maybe_shadow(pointer, seam_row, packet, _force_shadow?) do
     live_shadow? = pointer.live_shadow? || false
     shadow_decoder = pointer.shadow_decoder
@@ -188,15 +187,25 @@ defmodule AshPromotion.Ask do
 
       diff =
         case shadow_outcome do
-          {:ok, value} -> %{"status" => "answered", "value" => safe_value(value), "diff" => agree? == false}
-          :unknown -> %{"status" => "unknown", "value" => nil, "diff" => false}
-          {:error, reason} -> %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(reason)}
-          other -> %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(other)}
+          {:ok, value} ->
+            %{"status" => "answered", "value" => safe_value(value), "diff" => agree? == false}
+
+          :unknown ->
+            %{"status" => "unknown", "value" => nil, "diff" => false}
+
+          {:error, reason} ->
+            %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(reason)}
+
+          other ->
+            %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(other)}
         end
 
       _ =
-        Ash.update(seam_row, %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
-          action: :record, authorize?: false
+        Ash.update(
+          seam_row,
+          %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
+          action: :record,
+          authorize?: false
         )
 
       Telemetry.shadow_diff(pointer, packet.request_id, diff["diff"] == true)

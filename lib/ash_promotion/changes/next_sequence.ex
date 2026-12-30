@@ -22,6 +22,10 @@ defmodule AshPromotion.Changes.NextSequence do
       |> Ash.Query.limit(1)
       |> Ash.read_one!(authorize?: false)
 
-    Ash.Changeset.force_change_attribute(changeset, :sequence, previous && previous.sequence + 1 || 1)
+    Ash.Changeset.force_change_attribute(
+      changeset,
+      :sequence,
+      (previous && previous.sequence + 1) || 1
+    )
   end
 end

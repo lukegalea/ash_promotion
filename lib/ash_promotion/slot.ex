@@ -37,6 +37,7 @@ defmodule AshPromotion.Slot do
 
     update :build_shadow do
       require_atomic? false
+
       description """
       Machinery: set the shadow pointer to a `:draft` candidate whose proposal
       check is `:passed` (I1). One shadow per slot.
@@ -55,6 +56,7 @@ defmodule AshPromotion.Slot do
 
     update :promote do
       require_atomic? false
+
       description """
       The person's cutover act: swap the shadow candidate to current, the
       current to retired, `epoch + 1`, one conditional update per row (I2, I3,
@@ -93,6 +95,7 @@ defmodule AshPromotion.Slot do
 
     update :purge do
       require_atomic? false
+
       description "Machinery: release the retired candidate, only at zero in-flight references (I6)."
 
       accept []
@@ -106,6 +109,7 @@ defmodule AshPromotion.Slot do
 
     update :demote_by_guard do
       require_atomic? false
+
       description """
       Machinery: rollback semantics when the slot's guard breaches while the
       retired candidate is unreleased. Records `demoted_by: :guard` on the
@@ -147,6 +151,7 @@ defmodule AshPromotion.Slot do
     attribute :contract_digest, :string do
       allow_nil? false
       public? true
+
       description "Canonical-JSON digest of `contract`; evidence under another digest is stale (I3)."
     end
 
@@ -186,6 +191,7 @@ defmodule AshPromotion.Slot do
 
     attribute :guard, :map do
       public? true
+
       description "Optional auto-rollback rule a person sets at promote time: max_unknown_share over a window."
     end
 

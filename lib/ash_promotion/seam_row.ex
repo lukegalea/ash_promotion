@@ -20,7 +20,19 @@ defmodule AshPromotion.SeamRow do
 
     create :record do
       description "The ask path journals the row (machinery)."
-      accept [:slot_id, :epoch, :seq, :request_id, :request, :result, :candidate_id, :shadow, :latency_us, :recorded_at]
+
+      accept [
+        :slot_id,
+        :epoch,
+        :seq,
+        :request_id,
+        :request,
+        :result,
+        :candidate_id,
+        :shadow,
+        :latency_us,
+        :recorded_at
+      ]
 
       change AshPromotion.Changes.StampRecordedAt
     end

@@ -21,7 +21,8 @@ defmodule AshPromotion.ShadowRunner do
 
   require Ash.Query
 
-  @spec replay(Ash.Resource.record(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, term()}
+  @spec replay(Ash.Resource.record(), keyword()) ::
+          {:ok, Ash.Resource.record()} | {:error, term()}
   def replay(shadow_run, _opts \\ []) do
     slot = Ash.get!(Info.slot(), shadow_run.slot_id, authorize?: false)
     candidate = Ash.get!(Info.candidate(), shadow_run.candidate_id, authorize?: false)
@@ -31,7 +32,9 @@ defmodule AshPromotion.ShadowRunner do
          {:ok, current_prepared} <- current_prepared(slot),
          {:ok, rows} <- rows(slot, shadow_run.journal) do
       counts = empty_counts()
-      {examples, counts, rows_consumed} = walk(rows, slot, current_prepared, candidate_decoder, candidate_prepared, counts)
+
+      {examples, counts, rows_consumed} =
+        walk(rows, slot, current_prepared, candidate_decoder, candidate_prepared, counts)
 
       gate = gate(candidate, counts)
       complete = rows_consumed == Map.get(shadow_run.journal || %{}, "n", rows_consumed)
@@ -52,7 +55,10 @@ defmodule AshPromotion.ShadowRunner do
       )
     else
       {:error, reason} ->
-        Ash.update(shadow_run, %{gate_reasons: [inspect(reason)]}, action: :fail, authorize?: false)
+        Ash.update(shadow_run, %{gate_reasons: [inspect(reason)]},
+          action: :fail,
+          authorize?: false
+        )
     end
   end
 
@@ -72,7 +78,8 @@ defmodule AshPromotion.ShadowRunner do
   # The baseline control needs the current candidate's decoder and prepared
   # artifact; a slot without a current candidate cannot replay at all.
   defp current_prepared(slot) do
-    case slot.current_candidate_id && Ash.get(Info.candidate(), slot.current_candidate_id, authorize?: false) do
+    case slot.current_candidate_id &&
+           Ash.get(Info.candidate(), slot.current_candidate_id, authorize?: false) do
       {:ok, current} ->
         with {:ok, prepared} <- AshPromotion.Kind.prepare(current, slot: slot) do
           {:ok, %{decoder: elem(AshPromotion.Kind.decoder(current), 1), prepared: prepared}}
@@ -86,8 +93,12 @@ defmodule AshPromotion.ShadowRunner do
   defp rows(_slot, nil), do: {:error, {:no_journal, :empty}}
 
   defp rows(slot, journal) do
-    with %{"from_epoch" => from_epoch, "from_seq" => from_seq, "to_epoch" => to_epoch,
-           "to_seq" => to_seq} <- journal do
+    with %{
+           "from_epoch" => from_epoch,
+           "from_seq" => from_seq,
+           "to_epoch" => to_epoch,
+           "to_seq" => to_seq
+         } <- journal do
       slot_id = slot.id
 
       Info.seam_row()
@@ -104,13 +115,20 @@ defmodule AshPromotion.ShadowRunner do
   end
 
   defp walk(rows, slot, current, candidate_decoder, candidate_prepared, counts) do
-    Enum.reduce(rows, {%{diverge: [], unreproducible: []}, counts, 0}, fn row, {examples, counts, n} ->
-      {verdict, counts} = classify(row, slot, current, candidate_decoder, candidate_prepared, counts)
+    Enum.reduce(rows, {%{diverge: [], unreproducible: []}, counts, 0}, fn row,
+                                                                          {examples, counts, n} ->
+      {verdict, counts} =
+        classify(row, slot, current, candidate_decoder, candidate_prepared, counts)
+
       examples = record_example(examples, verdict, row)
       {examples, counts, n + 1}
     end)
     |> then(fn {examples, counts, n} ->
-      capped = %{diverge: Enum.take(examples.diverge, 50), unreproducible: Enum.take(examples.unreproducible, 50)}
+      capped = %{
+        diverge: Enum.take(examples.diverge, 50),
+        unreproducible: Enum.take(examples.unreproducible, 50)
+      }
+
       {capped, counts, n}
     end)
   end
@@ -193,7 +211,9 @@ defmodule AshPromotion.ShadowRunner do
     end
   end
 
-  defp compare({:ok, _}, :unknown, counts), do: {:unknown_candidate, bump(counts, :unknown_candidate)}
+  defp compare({:ok, _}, :unknown, counts),
+    do: {:unknown_candidate, bump(counts, :unknown_candidate)}
+
   defp compare(:unknown, {:ok, _}, counts), do: {:unknown_current, bump(counts, :unknown_current)}
   defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
   defp errored?({:error, _}), do: true
@@ -202,7 +222,15 @@ defmodule AshPromotion.ShadowRunner do
   defp bump(counts, key), do: Map.update!(counts, key, &(&1 + 1))
 
   defp empty_counts do
-    %{n: 0, agree: 0, diverge: 0, unknown_current: 0, unknown_candidate: 0, unreproducible: 0, errored: 0}
+    %{
+      n: 0,
+      agree: 0,
+      diverge: 0,
+      unknown_current: 0,
+      unknown_candidate: 0,
+      unreproducible: 0,
+      errored: 0
+    }
   end
 
   defp gate(candidate, counts) do
@@ -223,7 +251,7 @@ defmodule AshPromotion.ShadowRunner do
           :inconclusive
 
         held_out["verdict"] in [:better, :equal] and
-            (acceptance["review_divergence"] == true or counts.diverge == 0) and
+          (acceptance["review_divergence"] == true or counts.diverge == 0) and
             counts.agree >= min_cases ->
           :pass
 

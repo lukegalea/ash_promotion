@@ -9,7 +9,12 @@ defmodule AshPromotion.TelemetryTest do
     handler_id = "ask-stop-test-#{System.unique_integer([:positive])}"
 
     :ok =
-      :telemetry.attach(handler_id, [:ash_promotion, :ask, :stop], &__MODULE__.handle_event/4, nil)
+      :telemetry.attach(
+        handler_id,
+        [:ash_promotion, :ask, :stop],
+        &__MODULE__.handle_event/4,
+        nil
+      )
 
     on_exit(fn -> :telemetry.detach(handler_id) end)
     :ok

@@ -49,6 +49,7 @@ defmodule AshPromotion.Candidate do
 
     update :verify do
       require_atomic? false
+
       description """
       Machinery: run `Kind.prepare/2` (no effects) and the proposal's check
       writer. Records `prepared_hash` — what the decoder actually loaded — which
@@ -96,7 +97,9 @@ defmodule AshPromotion.Candidate do
 
     update :purge do
       require_atomic? false
+
       description "Machinery: `:retired → :released` at zero in-flight references (driven by the slot's act)."
+
       accept []
       change AshPromotion.Changes.RecordRelease
       change transition_state(:released)
@@ -194,6 +197,7 @@ defmodule AshPromotion.Candidate do
 
     attribute :acceptance, :map do
       public? true
+
       description """
       The pre-registered gate: equivalent → diverge_max 0 + min_cases; improves →
       held_out verdict + interval + digest, unknown_gain_max, min_cases,
