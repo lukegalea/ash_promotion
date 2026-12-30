@@ -29,12 +29,12 @@ defmodule AshPromotion.ShadowRunner do
 
     with {:ok, candidate_prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
          {:ok, candidate_decoder} <- AshPromotion.Kind.decoder(candidate),
-         {:ok, current_prepared} <- current_prepared(slot),
+         {:ok, baseline} <- baseline(slot),
          {:ok, rows} <- rows(slot, shadow_run.journal) do
       counts = empty_counts()
 
       {examples, counts, rows_consumed} =
-        walk(rows, slot, current_prepared, candidate_decoder, candidate_prepared, counts)
+        walk(rows, slot, baseline, candidate_decoder, candidate_prepared, counts)
 
       gate = gate(candidate, counts)
       complete = rows_consumed == Map.get(shadow_run.journal || %{}, "n", rows_consumed)
@@ -75,18 +75,33 @@ defmodule AshPromotion.ShadowRunner do
     :crypto.hash(:sha256, payload) |> Base.encode16(case: :lower)
   end
 
-  # The baseline control needs the current candidate's decoder and prepared
-  # artifact; a slot without a current candidate cannot replay at all.
-  defp current_prepared(slot) do
+  # The baseline control: the current candidate re-evaluated against the
+  # recorded results. A slot promoting for the first time has no current
+  # candidate — the recorded history itself is then the baseline (ADR 0077:
+  # a candidate is judged against recorded history), so rows compare the
+  # candidate's answers against what the row recorded.
+  defp baseline(slot) do
     case slot.current_candidate_id &&
            Ash.get(Info.candidate(), slot.current_candidate_id, authorize?: false) do
       {:ok, current} ->
-        with {:ok, prepared} <- AshPromotion.Kind.prepare(current, slot: slot) do
-          {:ok, %{decoder: elem(AshPromotion.Kind.decoder(current), 1), prepared: prepared}}
+        with {:ok, prepared} <- AshPromotion.Kind.prepare(current, slot: slot),
+             {:ok, decoder} <- AshPromotion.Kind.decoder(current) do
+          {:ok, %{decoder: decoder, prepared: prepared}}
         end
 
       _ ->
-        {:error, {:no_current_candidate, slot.key}}
+        {:ok, nil}
+    end
+  end
+
+  # The recorded answer of a seam row, as the baseline reads it.
+  defp recorded_answer(row) do
+    result = row.result || %{}
+
+    case result["status"] do
+      "answered" -> {:ok, result["value"]}
+      "unknown" -> :unknown
+      _ -> {:error, :recorded_errored}
     end
   end
 
@@ -141,7 +156,7 @@ defmodule AshPromotion.ShadowRunner do
     end
   end
 
-  defp classify(row, slot, current, candidate_decoder, candidate_prepared, counts) do
+  defp classify(row, slot, baseline, candidate_decoder, candidate_prepared, counts) do
     packet = %Packet{
       request_id: row.request_id,
       slot_key: slot.key,
@@ -152,12 +167,22 @@ defmodule AshPromotion.ShadowRunner do
       payload: row.request
     }
 
-    baseline = evaluate(current.decoder, current.prepared, packet)
     candidate_answer = evaluate(candidate_decoder, candidate_prepared, packet)
 
-    cond do
-      not reproduces?(baseline, row) ->
-        {:unreproducible, bump(counts, :unreproducible)}
+    if is_nil(baseline) do
+      compare(recorded_answer(row), candidate_answer, counts)
+    else
+      baseline_answer = evaluate(baseline.decoder, baseline.prepared, packet)
+
+      cond do
+        not reproduces?(baseline_answer, row) ->
+          {:unreproducible, bump(counts, :unreproducible)}
+
+        true ->
+          compare(baseline_answer, candidate_answer, counts)
+      end
+    end
+  end
 
       errored?(candidate_answer) ->
         {:errored, bump(counts, :errored)}
