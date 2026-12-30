@@ -157,13 +157,12 @@ defmodule AshPromotion.Ask do
 
   # I8: the shadow evaluates the same packet AFTER the caller's answer exists,
   # never serves, and writes only to the row's shadow lane.
-  defp maybe_shadow(_pointer, _seam_row, _packet, _force_shadow? = false), do: :ok
-
-  defp maybe_shadow(pointer, seam_row, packet, _force_shadow?) do
+  defp maybe_shadow(pointer, seam_row, packet, force_shadow?) do
     live_shadow? = pointer.live_shadow? || false
     shadow_decoder = pointer.shadow_decoder
 
-    if live_shadow? and not is_nil(shadow_decoder) and not is_nil(pointer.shadow_prepared) do
+    if (force_shadow? or not is_nil(pointer.shadow_candidate_id)) and live_shadow? and
+         not is_nil(shadow_decoder) and not is_nil(pointer.shadow_prepared) do
       Counters.enter(pointer.shadow_candidate_id)
 
       shadow_outcome =

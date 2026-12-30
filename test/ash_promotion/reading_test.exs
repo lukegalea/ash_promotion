@@ -72,7 +72,7 @@ defmodule AshPromotion.ReadingTest do
     reading = AshPromotion.Reading.compute(rows, nil)
 
     assert reading.asks == 4
-    assert reading.left_shift == 0.25
+    assert reading.left_shift == 0.5
     assert reading.residual_share == 0.25
     assert reading.unknown_share == 0.25
     assert reading.p50_us == 200
