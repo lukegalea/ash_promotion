@@ -9,6 +9,8 @@ defmodule AshPromotion.Changes.SetShadow do
 
   use Ash.Resource.Change
 
+  require Ash.Query
+
   @impl true
   def change(changeset, _opts, _ctx) do
     candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
@@ -23,7 +25,7 @@ defmodule AshPromotion.Changes.SetShadow do
                candidate_id: candidate.id,
                candidate_hash: candidate.artifact["content_hash"],
                contract_digest: slot.contract_digest,
-               journal: slot.journal,
+               journal: seam_range(slot),
                mode: :replay
              },
              authorize?: false

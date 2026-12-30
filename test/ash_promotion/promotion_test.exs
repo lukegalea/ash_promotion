@@ -1,6 +1,8 @@
 defmodule AshPromotion.PromotionTest do
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   describe "I1: build_shadow gates on a passed check and one shadow per slot" do
     test "refuses a candidate whose proposal check is not passed" do
       slot = Acts.open_slot!(slot_key())
@@ -96,7 +98,7 @@ defmodule AshPromotion.PromotionTest do
       third = verified_candidate(stale, disposition: :proposed)
 
       assert {:error, _refused} =
-               Ash.update(stale, :promote, %{candidate_id: third.id}, authorize?: false)
+               Ash.update(stale, %{candidate_id: third.id}, action: :promote, authorize?: false)
 
       fresh = slot_row(promoted.id)
       assert fresh.epoch == 2
