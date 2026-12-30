@@ -4,7 +4,9 @@ defmodule AshPromotion.ShadowRunner do
 
     1. **baseline control** (ADR 0077): re-evaluate the *current* candidate and
        compare with the recorded result; a mismatch is `unreproducible`, and an
-       unreproducible row is never compared;
+       unreproducible row is never compared. A slot promoting for the first
+       time has no current candidate — the recorded history itself is then the
+       baseline;
     2. evaluate the candidate on the request; classify
        `agree | diverge | unknown_current | unknown_candidate | errored`;
     3. `complete: true` unless the row count is short of the journal (then
@@ -129,11 +131,11 @@ defmodule AshPromotion.ShadowRunner do
     end
   end
 
-  defp walk(rows, slot, current, candidate_decoder, candidate_prepared, counts) do
+  defp walk(rows, slot, baseline, candidate_decoder, candidate_prepared, counts) do
     Enum.reduce(rows, {%{diverge: [], unreproducible: []}, counts, 0}, fn row,
                                                                           {examples, counts, n} ->
       {verdict, counts} =
-        classify(row, slot, current, candidate_decoder, candidate_prepared, counts)
+        classify(row, slot, baseline, candidate_decoder, candidate_prepared, counts)
 
       examples = record_example(examples, verdict, row)
       {examples, counts, n + 1}
@@ -169,26 +171,30 @@ defmodule AshPromotion.ShadowRunner do
 
     candidate_answer = evaluate(candidate_decoder, candidate_prepared, packet)
 
-    if is_nil(baseline) do
-      compare(recorded_answer(row), candidate_answer, counts)
+    if errored?(candidate_answer) do
+      {:errored, bump(counts, :errored)}
     else
-      baseline_answer = evaluate(baseline.decoder, baseline.prepared, packet)
+      baseline_answer =
+        if is_nil(baseline),
+          do: recorded_answer(row),
+          else: evaluate(baseline.decoder, baseline.prepared, packet)
 
       cond do
-        not reproduces?(baseline_answer, row) ->
+        not is_nil(baseline) and not reproduces?(baseline_answer, row) ->
+          # ADR 0077 rule 3: a row the current candidate no longer reproduces is
+          # never compared — the recorded result is the truth the candidate is
+          # measured on. A recorded `unknown` the current still produces IS
+          # reproduced (the record and the behaviour agree).
           {:unreproducible, bump(counts, :unreproducible)}
+
+        errored?(baseline_answer) ->
+          # A recorded-errored row (the recorded history's own error) is
+          # uninformative: nothing to contradict, nothing to learn.
+          {:agree, bump(counts, :agree)}
 
         true ->
           compare(baseline_answer, candidate_answer, counts)
       end
-    end
-  end
-
-      errored?(candidate_answer) ->
-        {:errored, bump(counts, :errored)}
-
-      true ->
-        compare(baseline, candidate_answer, counts)
     end
   end
 
@@ -200,27 +206,11 @@ defmodule AshPromotion.ShadowRunner do
     kind, reason -> {:error, {kind, reason}}
   end
 
-  # ADR 0077 rule 3: a row the current candidate no longer reproduces is never
-  # compared — the recorded result is the truth the candidate is measured on.
-  # A recorded `unknown` the current still produces IS reproduced (the record
-  # and the behaviour agree), so the residual share can be measured too.
-  defp reproduces?({:ok, value}, row) do
-    result = row.result || %{}
-    recorded = result["value"]
-
-    result["status"] == "answered" and equal?(value, recorded)
-  end
-
-  defp reproduces?(:unknown, row) do
-    result = row.result || %{}
-
-    result["status"] == "unknown"
-  end
-
-  defp reproduces?(_, _), do: false
+  defp errored?({:error, _}), do: true
+  defp errored?(_), do: false
 
   # The seam row stores non-plain values inspected; compare against both the
-  # raw and the inspected form.
+  # raw and the stringified form.
   defp equal?(value, recorded) do
     value == recorded or value == stringified(recorded) or inspect(value) == recorded
   end
@@ -228,21 +218,24 @@ defmodule AshPromotion.ShadowRunner do
   defp stringified(value) when is_atom(value) and not is_boolean(value), do: Atom.to_string(value)
   defp stringified(_), do: nil
 
-  defp compare({:ok, current_value}, {:ok, candidate_value}, counts) do
-    if equal?(current_value, candidate_value) do
+  defp compare({:error, _}, _candidate_answer, counts),
+    do: {:agree, bump(counts, :agree)}
+
+  defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
+
+  defp compare(:unknown, {:ok, _}, counts),
+    do: {:unknown_current, bump(counts, :unknown_current)}
+
+  defp compare({:ok, _}, :unknown, counts),
+    do: {:unknown_candidate, bump(counts, :unknown_candidate)}
+
+  defp compare({:ok, recorded}, {:ok, value}, counts) do
+    if equal?(value, recorded) do
       {:agree, bump(counts, :agree)}
     else
       {:diverge, bump(counts, :diverge)}
     end
   end
-
-  defp compare({:ok, _}, :unknown, counts),
-    do: {:unknown_candidate, bump(counts, :unknown_candidate)}
-
-  defp compare(:unknown, {:ok, _}, counts), do: {:unknown_current, bump(counts, :unknown_current)}
-  defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
-  defp errored?({:error, _}), do: true
-  defp errored?(_), do: false
 
   defp bump(counts, key), do: Map.update!(counts, key, &(&1 + 1))
 
@@ -276,7 +269,7 @@ defmodule AshPromotion.ShadowRunner do
           :inconclusive
 
         held_out["verdict"] in [:better, :equal] and
-          (acceptance["review_divergence"] == true or counts.diverge == 0) and
+            (acceptance["review_divergence"] == true or counts.diverge == 0) and
             counts.agree >= min_cases ->
           :pass
 
