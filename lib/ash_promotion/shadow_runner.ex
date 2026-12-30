@@ -234,9 +234,6 @@ defmodule AshPromotion.ShadowRunner do
   defp stringified(value) when is_atom(value) and not is_boolean(value), do: Atom.to_string(value)
   defp stringified(_), do: nil
 
-  defp compare({:error, _}, _candidate_answer, counts),
-    do: {:agree, bump(counts, :agree)}
-
   defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
 
   defp compare(:unknown, {:ok, _}, counts),

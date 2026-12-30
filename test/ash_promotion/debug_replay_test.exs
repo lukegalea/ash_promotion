@@ -16,7 +16,7 @@ defmodule AshPromotion.DebugReplayTest do
 
     run0 =
       ShadowRun
-      |> Ash.Query.filter(candidate_id: ^candidate.id)
+      |> Ash.Query.filter(candidate_id == ^candidate.id)
       |> Ash.read_one!(authorize?: false)
 
     IO.puts("RUN0 JOURNAL: #{inspect(run0.journal)}")
