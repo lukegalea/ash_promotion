@@ -10,6 +10,16 @@ defmodule Promotion.Test.Repo do
 
   @ddl Path.join(__DIR__, "ddl.sql")
 
+  @impl true
+  def min_pg_version do
+    %Version{major: 18, minor: 0, patch: 0}
+  end
+
+  @impl true
+  def installed_extensions do
+    ["ash-functions"]
+  end
+
   def ensure_started do
     config = Application.get_env(:ash_promotion, __MODULE__, [])
     start_opts = [name: __MODULE__] ++ config
