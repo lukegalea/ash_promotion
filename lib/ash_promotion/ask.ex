@@ -242,11 +242,9 @@ defmodule AshPromotion.Ask do
   defp residual_ref(nil), do: nil
   defp residual_ref(ref), do: safe_value(ref)
 
-  defp safe_value(value) do
-    if is_binary(value) or is_number(value) or is_boolean(value) or is_atom(value) or is_nil(value) do
-      value
-    else
-      inspect(value)
-    end
-  end
+  defp safe_value(value)
+       when is_binary(value) or is_number(value) or is_boolean(value) or is_atom(value),
+       do: value
+
+  defp safe_value(value), do: inspect(value)
 end
