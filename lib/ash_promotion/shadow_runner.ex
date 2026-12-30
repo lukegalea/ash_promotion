@@ -206,6 +206,22 @@ defmodule AshPromotion.ShadowRunner do
     kind, reason -> {:error, {kind, reason}}
   end
 
+  # ADR 0077 rule 3 helper: did the current candidate still produce what the
+  # row recorded? A recorded `unknown` the current still produces IS reproduced
+  # (the record and the behaviour agree), so the residual share is measurable.
+  defp reproduces?({:ok, value}, row) do
+    result = row.result || %{}
+    recorded = result["value"]
+
+    result["status"] == "answered" and equal?(value, recorded)
+  end
+
+  defp reproduces?(:unknown, row) do
+    (row.result || %{})["status"] == "unknown"
+  end
+
+  defp reproduces?(_, _), do: false
+
   defp errored?({:error, _}), do: true
   defp errored?(_), do: false
 
