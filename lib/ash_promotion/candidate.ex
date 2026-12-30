@@ -217,10 +217,6 @@ defmodule AshPromotion.Candidate do
     attribute :released_at, :utc_datetime_usec do
       public? true
     end
-
-    attribute :status, :atom do
-      public? true
-    end
   end
 
   identities do
