@@ -17,14 +17,16 @@ defmodule AshPromotion.Validations.GatePassed do
     candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
     shadow_run_resource = AshPromotion.Info.shadow_run()
 
-    require Ash.Expr
-
     with {:ok, candidate} <- Common.candidate!(slot, candidate_id) do
+      candidate_id_value = candidate.id
+      candidate_hash = candidate.artifact["content_hash"]
+      contract_digest = slot.contract_digest
+
       shadow_run_resource
       |> Ash.Query.new()
       |> Ash.Query.filter(
-        candidate_id == ^candidate.id and candidate_hash == ^candidate.artifact["content_hash"] and
-          contract_digest == ^slot.contract_digest and complete == true
+        candidate_id == ^candidate_id_value and candidate_hash == ^candidate_hash and
+          contract_digest == ^contract_digest and complete == true
       )
       |> Ash.Query.sort(inserted_at: :desc)
       |> Ash.Query.limit(1)

@@ -88,10 +88,12 @@ defmodule AshPromotion.ShadowRunner do
   defp rows(slot, journal) do
     with %{"from_epoch" => from_epoch, "from_seq" => from_seq, "to_epoch" => to_epoch,
            "to_seq" => to_seq} <- journal do
+      slot_id = slot.id
+
       Info.seam_row()
       |> Ash.Query.new()
       |> Ash.Query.filter(
-        slot_id == ^slot.id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+        slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
           seq >= ^from_seq and seq <= ^to_seq
       )
       |> Ash.Query.sort(epoch: :asc, seq: :asc)
