@@ -25,8 +25,7 @@ defmodule AshPromotion.DebugReplayTest do
 
     {:ok, slot} = Acts.promote(slot, candidate)
 
-    {:ok, _} =
-      Ash.create!(Info.seam_row(), %{
+    Ash.create!(Info.seam_row(), %{
         slot_id: slot.id,
         epoch: 0,
         seq: 1,
