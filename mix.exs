@@ -44,7 +44,7 @@ defmodule AshPromotion.MixProject do
       # the constraint its dependency declares.
       {:ash_rules, github: "lukegalea/ash_rules", optional: true},
       {:ash_postgres, "~> 2.16", only: :test},
-      {:oban, "~> 2.19", only: :test},
+      {:oban, "~> 2.24"},
       {:stream_data, "~> 1.1"},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
