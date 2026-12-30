@@ -38,6 +38,12 @@ defmodule AshPromotion.SeamRow do
       change AshPromotion.Changes.StampRecordedAt
     end
 
+    update :attach_shadow do
+      description "The shadow lane of an already-recorded ask (I8: this lane is never served)."
+      accept [:shadow]
+      require_atomic? false
+    end
+
     read :range do
       description "The replay window: rows of one slot between sequence bounds."
       argument :slot_id, :uuid, allow_nil?: false
