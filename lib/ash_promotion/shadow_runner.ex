@@ -186,8 +186,6 @@ defmodule AshPromotion.ShadowRunner do
     end
   end
 
-  defp compare(:unknown, :unknown, counts), do: {:agree, bump(counts, :agree)}
-  defp compare(:unknown, {:ok, _}, counts), do: {:unknown_current, bump(counts, :unknown_current)}
   defp compare({:ok, _}, :unknown, counts), do: {:unknown_candidate, bump(counts, :unknown_candidate)}
   defp errored?({:error, _}), do: true
   defp errored?(_), do: false
