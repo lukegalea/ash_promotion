@@ -38,6 +38,7 @@ defmodule AshPromotion.ShadowRunner do
       {examples, counts, rows_consumed} =
         walk(rows, slot, baseline, candidate_decoder, candidate_prepared, counts)
 
+      counts = Map.put(counts, :n, rows_consumed)
       gate = gate(candidate, counts)
       complete = rows_consumed == Map.get(shadow_run.journal || %{}, "n", rows_consumed)
       journal = Map.put(shadow_run.journal || %{}, "digest", journal_digest(rows))
