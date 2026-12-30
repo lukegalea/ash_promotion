@@ -8,6 +8,11 @@ defmodule AshPromotion.Changes.Purge do
   use Ash.Resource.Change
 
   @impl true
+  def change(changeset, _opts, _ctx) when changeset.errors != [] do
+    changeset
+  end
+
+  @impl true
   def change(changeset, _opts, _ctx) do
     slot = changeset.data
 

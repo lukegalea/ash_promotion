@@ -1,6 +1,8 @@
 defmodule AshPromotion.PurgeTest do
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   test "refuses the purge while an ask is parked in evaluate, then releases at zero (I6)" do
     slot = Acts.open_slot!(slot_key())
     {slot, parked} = promote_current(slot, decoder_opts: %{"park_ms" => 5000})
@@ -8,12 +10,14 @@ defmodule AshPromotion.PurgeTest do
     candidate = verified_candidate(slot)
 
     task =
-      Task.async(fn -> AshPromotion.ask(slot.key, %{"event_type" => "repeat"}, record?: false) end)
+      Task.async(fn ->
+        AshPromotion.ask(slot.key, %{"event_type" => "repeat"}, record?: false)
+      end)
 
     wait_until(fn -> AshPromotion.Counters.in_flight(parked.id) == 1 end)
 
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     {:ok, promoted} = Acts.promote(shadowed, candidate)
 
     assert promoted.epoch == 2
@@ -53,14 +57,20 @@ defmodule AshPromotion.PurgeTest do
   defp promote_current(slot, opts \\ []) do
     candidate = verified_candidate(slot, opts)
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     {:ok, promoted} = Acts.promote(shadowed, candidate)
     {promoted, candidate}
   end
 
-  defp pass_shadow_run(slot, candidate) do
-    run = Acts.start_shadow_run!(slot, candidate)
+  # The run SetShadow opened for this candidate, completed with a digest
+  # recomputed over the empty journal range it declares.
+  defp pass_shadow_run(candidate) do
+    run = shadow_run_for(candidate.id)
     Acts.complete_shadow_run!(run, counts(), :pass, digest: journal_digest())
+  end
+
+  defp shadow_run_for(candidate_id) do
+    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
 
   defp counts do

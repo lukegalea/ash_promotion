@@ -116,5 +116,5 @@ defmodule Promotion.Test.Acts do
   end
 
   defp unwrap({:ok, record}), do: {:ok, record}
-  defp unwrap({:error, error}), do: {:error, Error.from(error)}
+  defp unwrap({:error, error}), do: Error.from({:error, error})
 end

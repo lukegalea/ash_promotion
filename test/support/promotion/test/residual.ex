@@ -15,7 +15,7 @@ defmodule Promotion.Test.Residual do
   end
 
   def clear do
-    :persistent_term.put({__MODULE__, :mode}, {{:unknown, nil}, nil})
+    :persistent_term.put({__MODULE__, :mode}, {:unknown, nil})
     :persistent_term.put({__MODULE__, :log}, [])
   end
 

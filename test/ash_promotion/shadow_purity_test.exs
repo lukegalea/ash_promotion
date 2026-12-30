@@ -73,17 +73,11 @@ defmodule AshPromotion.ShadowPurityTest do
   end
 
   # A slot promoted to one candidate: propose → verify → shadow → a passing
-  # replay of the run `build_shadow` opened over the slot's (empty) epoch-0
-  # journal window → the person's approval → promote. The slot's journal
-  # carries the window bounds, because that journal is the run's evidence key.
+  # replay of the run `build_shadow` opened → the person's approval → promote.
+  # With no seam rows yet, SetShadow's computed range is the slot epoch's empty
+  # bounds, so the promote's evidence is a complete passing run over zero rows.
   defp promoted_slot(key, answers) do
-    slot =
-      Ash.create!(
-        Slot,
-        %{key: key, contract: %{}, journal: empty_window(), residual_route: test_route()},
-        action: :open,
-        authorize?: false
-      )
+    slot = Acts.open_slot!(key)
 
     candidate = Acts.propose!(slot, locator: %{"answers" => answers})
     {:ok, candidate} = Acts.verify(candidate)
@@ -94,14 +88,6 @@ defmodule AshPromotion.ShadowPurityTest do
 
     {:ok, slot} = Acts.promote(slot, candidate)
     {slot, candidate}
-  end
-
-  defp empty_window do
-    %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 0, "n" => 0}
-  end
-
-  defp test_route do
-    %{"kind" => :human_verdict, "target" => "test.verdict"}
   end
 
   defp shadow_run_for(candidate_id) do

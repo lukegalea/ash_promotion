@@ -17,7 +17,7 @@ defmodule AshPromotion.ShadowRunTest do
       answers = %{
         Jcs.encode(%{"q" => 1}) => "routine",
         Jcs.encode(%{"q" => 2}) => "escalate",
-        Jcs.encode(%{"q" => 3}) => "routine"
+        "__unknown__" => true
       }
 
       {slot, candidate} = promoted_slot("shadow-run.baseline", answers)
@@ -36,16 +36,16 @@ defmodule AshPromotion.ShadowRunTest do
 
       assert run.complete == true
       assert run.counts["n"] == 3
-      assert run.counts["agree"] == 1
-      # The recorded `unknown` was not an answer, so current cannot reproduce
-      # it either — it is unreproducible, never a compare.
-      assert run.counts["unreproducible"] == 2
+      # Row1 agrees; row3's recorded unknown is one the current still produces,
+      # so it is reproduced and agrees too — a compare class, never a diverge.
+      assert run.counts["agree"] == 2
+      assert run.counts["unreproducible"] == 1
       assert run.counts["diverge"] == 0
 
       unreproducible = Enum.uniq(run.examples["unreproducible"])
       assert row1.request_id not in unreproducible
       assert row2.request_id in unreproducible
-      assert row3.request_id in unreproducible
+      assert row3.request_id not in unreproducible
     end
   end
 
@@ -120,22 +120,16 @@ defmodule AshPromotion.ShadowRunTest do
 
       assert run.gate == :inconclusive
       assert run.complete == false
+      assert run.gate_reasons == ["boom"]
     end
   end
 
   # A slot promoted to one candidate: propose → verify → shadow → a passing
-  # replay of the run `build_shadow` opened over the slot's (empty) epoch-0
-  # journal window → the person's approval → promote. The slot's journal
-  # carries the window bounds, because that journal is the run's evidence key.
+  # replay of the run `build_shadow` opened → the person's approval → promote.
+  # With no seam rows yet, SetShadow's computed range is the slot epoch's empty
+  # bounds, so the promote's evidence is a complete passing run over zero rows.
   defp promoted_slot(key, answers) do
-    slot =
-      Ash.create!(
-        Slot,
-        %{key: key, contract: %{}, journal: empty_window(), residual_route: test_route()},
-        action: :open,
-        authorize?: false
-      )
-
+    slot = Acts.open_slot!(key)
     candidate = Acts.propose!(slot, locator: %{"answers" => answers})
     {:ok, candidate} = Acts.verify(candidate)
     Proposals.set(candidate.proposal["id"], :passed, :approved)
@@ -149,12 +143,6 @@ defmodule AshPromotion.ShadowRunTest do
 
   defp journal(to_seq) do
     %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => to_seq, "n" => to_seq}
-  end
-
-  defp empty_window, do: journal(0)
-
-  defp test_route do
-    %{"kind" => :human_verdict, "target" => "test.verdict"}
   end
 
   defp shadow_run_for(candidate_id) do

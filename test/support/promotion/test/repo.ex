@@ -4,7 +4,7 @@ defmodule Promotion.Test.Repo do
   connect, create the database if missing, and run the host's DDL.
   """
 
-  use Ecto.Repo,
+  use AshPostgres.Repo,
     otp_app: :ash_promotion,
     adapter: Ecto.Adapters.Postgres
 
@@ -19,7 +19,7 @@ defmodule Promotion.Test.Repo do
       {:ok, nil}
     else
       ensure_database(config)
-      Supervisor.start_link([{Ecto.Repo, start_opts}], strategy: :one_for_one, name: __MODULE__.Sup)
+      Supervisor.start_link([{__MODULE__, start_opts}], strategy: :one_for_one, name: __MODULE__.Sup)
     end
   end
 

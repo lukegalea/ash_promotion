@@ -1,6 +1,8 @@
 defmodule AshPromotion.GuardTest do
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   @guard %{"max_unknown_share" => 0.3, "window" => 2}
 
   test "stores the guard a person set at promote" do
@@ -48,14 +50,20 @@ defmodule AshPromotion.GuardTest do
   defp promote_current(slot, opts \\ []) do
     candidate = verified_candidate(slot, opts)
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     {:ok, promoted} = Acts.promote(shadowed, candidate, Keyword.take(opts, [:guard]))
     {promoted, candidate}
   end
 
-  defp pass_shadow_run(slot, candidate) do
-    run = Acts.start_shadow_run!(slot, candidate)
+  # The run SetShadow opened for this candidate, completed with a digest
+  # recomputed over the empty journal range it declares.
+  defp pass_shadow_run(candidate) do
+    run = shadow_run_for(candidate.id)
     Acts.complete_shadow_run!(run, counts(), :pass, digest: journal_digest())
+  end
+
+  defp shadow_run_for(candidate_id) do
+    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
 
   defp counts do

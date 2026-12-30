@@ -13,6 +13,8 @@ end
 defmodule AshPromotion.StaleTest do
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   test "verify stamps prepared_hash from the artifact content hash" do
     slot = Acts.open_slot!(slot_key())
     candidate = verified_candidate(slot, hash: "h1")
@@ -29,7 +31,7 @@ defmodule AshPromotion.StaleTest do
     slot = Acts.open_slot!(slot_key())
     candidate = verified_candidate(slot, manifest_digest: "digest-1")
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     Proposals.set(candidate.proposal["id"], :passed, :approved)
 
     AshPromotion.StaleTest.Manifest.set("digest-2")
@@ -46,14 +48,22 @@ defmodule AshPromotion.StaleTest do
   test "refuses promotion on a journal digest that no longer recomputes, then promotes with the recomputed digest" do
     slot = Acts.open_slot!(slot_key())
     candidate = verified_candidate(slot)
-    {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    Proposals.set(candidate.proposal["id"], :passed, :approved)
 
     seed_rows(slot, candidate, 2)
     rows = seam_rows(slot.id)
-    journal = %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 2, "n" => 2}
+    {:ok, shadowed} = Acts.build_shadow(slot, candidate)
+    Proposals.set(candidate.proposal["id"], :passed, :approved)
 
-    run = Acts.start_shadow_run!(shadowed, candidate, journal)
+    run = shadow_run_for(candidate.id)
+
+    assert run.journal == %{
+             "from_epoch" => 0,
+             "from_seq" => 1,
+             "to_epoch" => 0,
+             "to_seq" => 2,
+             "n" => 2
+           }
+
     Acts.complete_shadow_run!(run, counts(), :pass, digest: "wrong")
 
     assert {:error, {:stale, :journal_changed}} = Acts.promote(shadowed, candidate)
@@ -79,7 +89,7 @@ defmodule AshPromotion.StaleTest do
       )
 
     {:ok, shadowed} = Acts.build_shadow(slot, drifted)
-    pass_shadow_run(shadowed, drifted)
+    pass_shadow_run(drifted)
 
     assert {:error, {:stale, :candidate_changed}} = Acts.promote(shadowed, drifted)
 
@@ -105,14 +115,20 @@ defmodule AshPromotion.StaleTest do
   defp promote_current(slot) do
     candidate = verified_candidate(slot)
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     {:ok, promoted} = Acts.promote(shadowed, candidate)
     {promoted, candidate}
   end
 
-  defp pass_shadow_run(slot, candidate) do
-    run = Acts.start_shadow_run!(slot, candidate)
+  # The run SetShadow opened for this candidate; the test completes it with a
+  # digest recomputed over the journal range the run declares.
+  defp pass_shadow_run(candidate) do
+    run = shadow_run_for(candidate.id)
     Acts.complete_shadow_run!(run, counts(), :pass, digest: journal_digest())
+  end
+
+  defp shadow_run_for(candidate_id) do
+    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
 
   defp seed_rows(slot, candidate, n) do

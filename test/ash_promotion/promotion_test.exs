@@ -18,6 +18,7 @@ defmodule AshPromotion.PromotionTest do
       assert {:ok, shadowed} = Acts.build_shadow(slot, candidate)
       assert shadowed.shadow_candidate_id == candidate.id
       assert candidate_row(candidate.id).status == :shadow
+      assert shadow_run_for(candidate.id).journal["n"] == 0
     end
 
     test "refuses a second shadow while one is present" do
@@ -47,7 +48,7 @@ defmodule AshPromotion.PromotionTest do
       {slot, _current} = promote_current(slot)
       candidate = verified_candidate(slot)
       {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-      pass_shadow_run(shadowed, candidate, gate: :fail)
+      pass_shadow_run(candidate, gate: :fail)
 
       assert {:error, {:gate, :fail}} = Acts.promote(shadowed, candidate)
     end
@@ -57,7 +58,7 @@ defmodule AshPromotion.PromotionTest do
       {slot, _current} = promote_current(slot)
       candidate = verified_candidate(slot)
       {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-      pass_shadow_run(shadowed, candidate, gate: :inconclusive)
+      pass_shadow_run(candidate, gate: :inconclusive)
 
       assert {:error, {:gate, :inconclusive}} = Acts.promote(shadowed, candidate)
     end
@@ -67,7 +68,7 @@ defmodule AshPromotion.PromotionTest do
       {slot, retired} = promote_current(slot)
       candidate = verified_candidate(slot, disposition: :proposed)
       {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-      pass_shadow_run(shadowed, candidate)
+      pass_shadow_run(candidate)
 
       assert {:error, {:not_approved, :proposed}} = Acts.promote(shadowed, candidate)
 
@@ -175,14 +176,23 @@ defmodule AshPromotion.PromotionTest do
   defp promote_current(slot, opts \\ []) do
     candidate = verified_candidate(slot, opts)
     {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(shadowed, candidate)
+    pass_shadow_run(candidate)
     {:ok, promoted} = Acts.promote(shadowed, candidate, Keyword.take(opts, [:guard]))
     {promoted, candidate}
   end
 
-  defp pass_shadow_run(slot, candidate, opts \\ []) do
-    run = Acts.start_shadow_run!(slot, candidate)
-    Acts.complete_shadow_run!(run, counts(), Keyword.get(opts, :gate, :pass), digest: journal_digest())
+  # The run SetShadow opened for this candidate; the test completes it with a
+  # digest recomputed over the journal range the run declares.
+  defp pass_shadow_run(candidate, opts \\ []) do
+    run = shadow_run_for(candidate.id)
+
+    Acts.complete_shadow_run!(run, counts(), Keyword.get(opts, :gate, :pass),
+      digest: journal_digest()
+    )
+  end
+
+  defp shadow_run_for(candidate_id) do
+    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
 
   defp counts do

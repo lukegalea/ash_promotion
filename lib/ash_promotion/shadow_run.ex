@@ -44,7 +44,7 @@ defmodule AshPromotion.ShadowRun do
     default_accept []
     defaults [:read]
 
-    create :start do
+    create :start, primary?: true do
       description "The slot's :build_shadow act opens the run, keyed to candidate hash + contract digest."
       accept [
         :slot_id,

@@ -27,6 +27,12 @@ defmodule AshPromotion.Changes.Swap do
   use Ash.Resource.Change
 
   @impl true
+  def change(changeset, opts, _ctx)
+       when changeset.errors != [] do
+    changeset
+  end
+
+  @impl true
   def change(changeset, opts, _ctx) do
     mode = Keyword.get(opts, :mode, :promote)
 
