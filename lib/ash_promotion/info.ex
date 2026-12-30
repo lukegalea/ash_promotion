@@ -41,10 +41,6 @@ defmodule AshPromotion.Info do
     end
   end
 
-  @doc "The configured `AshAgent.ReleaseManifest`-shaped module, or :error."
-  @spec release_manifest() :: {:ok, module()} | :error
-  def release_manifest, do: behaviour(:release_manifest)
-
   @doc "Cron expression for the reading sweep."
   @spec reading_cron() :: String.t()
   def reading_cron do

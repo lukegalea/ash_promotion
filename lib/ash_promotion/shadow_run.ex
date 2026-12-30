@@ -28,7 +28,6 @@ defmodule AshPromotion.ShadowRun do
     triggers do
       trigger :run_shadow do
         action(:run_shadow)
-        where(expr(is_nil(gate) and is_nil(run_id)))
         read_action(:read)
         queue(:ash_promotion_shadow)
         where(expr(is_nil(gate)))

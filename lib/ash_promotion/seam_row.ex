@@ -12,6 +12,8 @@ defmodule AshPromotion.SeamRow do
 
   use Spark.Dsl.Fragment, of: Ash.Resource
 
+  require Ash.Query
+
   actions do
     default_accept []
     defaults [:read]

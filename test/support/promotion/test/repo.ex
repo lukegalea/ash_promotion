@@ -8,7 +8,6 @@ defmodule Promotion.Test.Repo do
     otp_app: :ash_promotion,
     adapter: Ecto.Adapters.Postgres
 
-  require Logger
 
   @ddl Path.join(__DIR__, "ddl.sql")
 
