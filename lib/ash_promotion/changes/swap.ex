@@ -134,23 +134,23 @@ defmodule AshPromotion.Changes.Swap do
 
   defp slot_changes(:promote, changeset, entering_id, outgoing_id) do
     changeset
-    |> Ash.Changeset.change_attribute(:epoch, changeset.data.epoch + 1)
-    |> Ash.Changeset.change_attribute(:current_candidate_id, entering_id)
-    |> Ash.Changeset.change_attribute(:shadow_candidate_id, nil)
-    |> Ash.Changeset.change_attribute(:retired_candidate_id, outgoing_id)
-    |> Ash.Changeset.change_attribute(:guard, Ash.Changeset.get_argument(changeset, :guard))
+    |> Ash.Changeset.force_change_attribute(:epoch, changeset.data.epoch + 1)
+    |> Ash.Changeset.force_change_attribute(:current_candidate_id, entering_id)
+    |> Ash.Changeset.force_change_attribute(:shadow_candidate_id, nil)
+    |> Ash.Changeset.force_change_attribute(:retired_candidate_id, outgoing_id)
+    |> Ash.Changeset.force_change_attribute(:guard, Ash.Changeset.get_argument(changeset, :guard))
   end
 
   defp slot_changes(mode, changeset, entering_id, outgoing_id)
        when mode in [:rollback, :demote_by_guard] do
     changeset
-    |> Ash.Changeset.change_attribute(:epoch, changeset.data.epoch + 1)
-    |> Ash.Changeset.change_attribute(:current_candidate_id, entering_id)
-    |> Ash.Changeset.change_attribute(:retired_candidate_id, outgoing_id)
+    |> Ash.Changeset.force_change_attribute(:epoch, changeset.data.epoch + 1)
+    |> Ash.Changeset.force_change_attribute(:current_candidate_id, entering_id)
+    |> Ash.Changeset.force_change_attribute(:retired_candidate_id, outgoing_id)
     |> then(fn changeset ->
       if mode == :demote_by_guard do
         reading = Map.merge(changeset.data.reading || %{}, %{"demoted_by" => :guard})
-        Ash.Changeset.change_attribute(changeset, :reading, reading)
+        Ash.Changeset.force_change_attribute(changeset, :reading, reading)
       else
         changeset
       end

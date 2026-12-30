@@ -39,8 +39,8 @@ defmodule AshPromotion.Changes.SetShadow do
            {:ok, _shadowed} <-
              Ash.update(candidate, %{}, action: :build_shadow, authorize?: false) do
         changeset
-        |> Ash.Changeset.change_attribute(:shadow_candidate_id, candidate.id)
-        |> Ash.Changeset.change_attribute(:shadow_run_id, shadow_run.id)
+        |> Ash.Changeset.force_change_attribute(:shadow_candidate_id, candidate.id)
+        |> Ash.Changeset.force_change_attribute(:shadow_run_id, shadow_run.id)
       else
         {:error, reason} ->
           Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
