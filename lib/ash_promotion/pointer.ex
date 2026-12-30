@@ -17,6 +17,8 @@ defmodule AshPromotion.Pointer do
 
   alias AshPromotion.Info
 
+  require Ash.Query
+
   @enforce_keys [:slot_key, :slot_id, :epoch, :candidate_id]
   defstruct slot_key: nil,
             slot_id: nil,

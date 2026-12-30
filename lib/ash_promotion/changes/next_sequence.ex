@@ -6,6 +6,8 @@ defmodule AshPromotion.Changes.NextSequence do
   """
 
   use Ash.Resource.Change
+
+  require Ash.Query
   require Ash.Expr
 
   @impl true

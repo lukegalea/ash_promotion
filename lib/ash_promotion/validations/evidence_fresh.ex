@@ -13,6 +13,8 @@ defmodule AshPromotion.Validations.EvidenceFresh do
   use Ash.Resource.Validation
 
   alias AshPromotion.Validations.Common
+
+  require Ash.Query
   alias AshPromotion.Validations.ShadowFree, as: Refuse
 
   import Ash.Expr, only: [expr: 1]

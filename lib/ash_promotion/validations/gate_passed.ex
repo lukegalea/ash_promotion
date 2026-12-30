@@ -9,6 +9,8 @@ defmodule AshPromotion.Validations.GatePassed do
   use Ash.Resource.Validation
 
   alias AshPromotion.Validations.Common
+
+  require Ash.Query
   alias AshPromotion.Validations.ShadowFree, as: Refuse
 
   @impl true
