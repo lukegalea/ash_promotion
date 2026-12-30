@@ -29,7 +29,7 @@ step() {
     compile) mix compile --warnings-as-errors ;;
     format) mix format --check-formatted ;;
     credo) mix credo --strict ;;
-    spark-formatter) mix spark.formatter --check ;;
+    spark-formatter) mix spark.formatter --check --extensions Ash.Resource,AshStateMachine,AshOban ;;
     cheat-sheets) mix spark.cheat_sheets --check ;;
     unused-deps) mix deps.unlock --check-unused ;;
     *)
