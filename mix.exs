@@ -47,7 +47,9 @@ defmodule AshPromotion.MixProject do
       {:oban, "~> 2.24"},
       {:stream_data, "~> 1.1"},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      # the Spark formatter plugin and mix spark.formatter need it
+      {:sourceror, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end
 end
