@@ -30,13 +30,64 @@ defmodule AshPromotion.Changes.SetShadow do
              },
              authorize?: false
            ),
-         {:ok, _shadowed} <- Ash.update!(candidate, %{}, action: :build_shadow, authorize?: false) do
+         {:ok, _shadowed} <-
+           Ash.update(candidate, %{}, action: :build_shadow, authorize?: false) do
       changeset
       |> Ash.Changeset.change_attribute(:shadow_candidate_id, candidate.id)
       |> Ash.Changeset.change_attribute(:shadow_run_id, shadow_run.id)
     else
       {:error, reason} ->
         Ash.Changeset.add_error(changeset, AshPromotion.Error.exception(reason: reason))
+    end
+  end
+
+  # The replay range the run will consume: the slot's whole recorded seam so
+  # far (first row through the last), as bounds + count. The digest is written
+  # by the replay itself; EvidenceFresh recomputes it at promote time.
+  defp seam_range(slot) do
+    seam_row = AshPromotion.Info.seam_row()
+    slot_id = slot.id
+
+    first =
+      seam_row
+      |> Ash.Query.new()
+      |> Ash.Query.filter(slot_id == ^slot_id)
+      |> Ash.Query.sort(epoch: :asc, seq: :asc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!(authorize?: false)
+
+    last =
+      seam_row
+      |> Ash.Query.new()
+      |> Ash.Query.filter(slot_id == ^slot_id)
+      |> Ash.Query.sort(epoch: :desc, seq: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!(authorize?: false)
+
+    if first && last do
+      from_epoch = first.epoch
+      from_seq = first.seq
+      to_epoch = last.epoch
+      to_seq = last.seq
+
+      n =
+        seam_row
+        |> Ash.Query.new()
+        |> Ash.Query.filter(
+          slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+            seq >= ^from_seq and seq <= ^to_seq
+        )
+        |> Ash.count!(authorize?: false)
+
+      %{
+        "from_epoch" => from_epoch,
+        "from_seq" => from_seq,
+        "to_epoch" => to_epoch,
+        "to_seq" => to_seq,
+        "n" => n
+      }
+    else
+      %{"from_epoch" => slot.epoch, "from_seq" => 1, "to_epoch" => slot.epoch, "to_seq" => 0, "n" => 0}
     end
   end
 end
