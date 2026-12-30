@@ -18,7 +18,8 @@ defmodule AshPromotion.SeamRow do
     default_accept []
     defaults [:read]
 
-    create :record, primary?: true do
+    create :record do
+      primary? true
       description "The ask path journals the row (machinery)."
 
       accept [
