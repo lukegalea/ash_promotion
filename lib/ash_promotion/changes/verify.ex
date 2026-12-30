@@ -15,7 +15,7 @@ defmodule AshPromotion.Changes.Verify do
     with {:ok, prepared} <- AshPromotion.Kind.prepare(candidate, %{}),
          :ok <- hash_matches(candidate, prepared) do
       evidence = artifact_digest(candidate.artifact)
-      record_check(candidate, prepared, evidence)
+      record_check(candidate, :passed, evidence)
 
       Ash.Changeset.force_change_attribute(changeset, :prepared_hash, candidate.artifact["content_hash"])
     else
