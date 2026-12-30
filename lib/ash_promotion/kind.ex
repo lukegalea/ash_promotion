@@ -94,5 +94,10 @@ defmodule AshPromotion.Kind do
     end
   end
 
-  defp kind_default(kind), do: (case for(kind) do {:ok, module} -> module; _ -> nil end)
+  defp kind_default(kind) do
+    case __MODULE__.for(kind) do
+      {:ok, module} -> module
+      _ -> nil
+    end
+  end
 end
