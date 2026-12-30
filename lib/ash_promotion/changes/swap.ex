@@ -95,8 +95,8 @@ defmodule AshPromotion.Changes.Swap do
   defp flip_in(candidate, :promote, changeset) do
     Ash.update!(
       candidate,
-      :promote,
       %{promoted_by_id: Ash.Changeset.get_argument(changeset, :promoted_by_id)},
+      action: :promote,
       authorize?: false
     )
   end
@@ -104,20 +104,20 @@ defmodule AshPromotion.Changes.Swap do
   defp flip_in(candidate, :rollback, changeset) do
     Ash.update!(
       candidate,
-      :rollback,
       %{promoted_by_id: Ash.Changeset.get_argument(changeset, :promoted_by_id)},
+      action: :rollback,
       authorize?: false
     )
   end
 
   defp flip_in(candidate, :demote_by_guard, _changeset) do
-    Ash.update!(candidate, :rollback, %{promoted_by_id: nil}, authorize?: false)
+    Ash.update!(candidate, %{promoted_by_id: nil}, action: :rollback, authorize?: false)
   end
 
   defp flip_out(nil), do: {:ok, :none}
 
   defp flip_out(candidate) do
-    Ash.update!(candidate, :demote, %{}, authorize?: false)
+    Ash.update!(candidate, %{}, action: :demote, authorize?: false)
   end
 
   defp slot_changes(:promote, changeset, entering_id, outgoing_id) do

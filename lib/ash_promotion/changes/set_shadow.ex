@@ -28,7 +28,7 @@ defmodule AshPromotion.Changes.SetShadow do
              },
              authorize?: false
            ),
-         {:ok, _shadowed} <- Ash.update!(candidate, :build_shadow, %{}, authorize?: false) do
+         {:ok, _shadowed} <- Ash.update!(candidate, %{}, action: :build_shadow, authorize?: false) do
       changeset
       |> Ash.Changeset.change_attribute(:shadow_candidate_id, candidate.id)
       |> Ash.Changeset.change_attribute(:shadow_run_id, shadow_run.id)

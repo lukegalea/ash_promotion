@@ -15,7 +15,7 @@ defmodule AshPromotion.Changes.Purge do
          {:ok, prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
          {:ok, decoder} <- AshPromotion.Kind.decoder(candidate),
          :ok <- soft_release(candidate, prepared, decoder, slot),
-         {:ok, _released} <- Ash.update(candidate, :purge, %{}, authorize?: false) do
+         {:ok, _released} <- Ash.update(candidate, %{}, action: :purge, authorize?: false) do
       Ash.Changeset.change_attribute(changeset, :retired_candidate_id, nil)
     else
       {:error, reason} ->

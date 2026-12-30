@@ -39,7 +39,6 @@ defmodule AshPromotion.ShadowRunner do
 
       Ash.update(
         shadow_run,
-        :complete,
         %{
           counts: counts,
           examples: examples,
@@ -48,11 +47,12 @@ defmodule AshPromotion.ShadowRunner do
           complete: complete,
           journal: journal
         },
+        action: :complete,
         authorize?: false
       )
     else
       {:error, reason} ->
-        Ash.update(shadow_run, :fail, %{gate_reasons: [inspect(reason)]}, authorize?: false)
+        Ash.update(shadow_run, %{gate_reasons: [inspect(reason)]}, action: :fail, authorize?: false)
     end
   end
 

@@ -49,38 +49,38 @@ defmodule Promotion.Test.Acts do
   end
 
   def verify(candidate) do
-    unwrap(Ash.update(candidate, :verify, %{}, authorize?: false))
+    unwrap(Ash.update(candidate, %{}, action: :verify, authorize?: false))
   end
 
   def build_shadow(slot, candidate) do
-    unwrap(Ash.update(slot, :build_shadow, %{candidate_id: candidate.id}, authorize?: false))
+    unwrap(Ash.update(slot, %{candidate_id: candidate.id}, action: :build_shadow, authorize?: false))
   end
 
   def promote(slot, candidate, opts \\ []) do
     unwrap(
       Ash.update(
         slot,
-        :promote,
         %{
           candidate_id: candidate.id,
           guard: opts[:guard],
           promoted_by_id: opts[:by] || nil
         },
+        action: :promote,
         authorize?: false
       )
     )
   end
 
   def rollback(slot, opts \\ []) do
-    unwrap(Ash.update(slot, :rollback, %{promoted_by_id: opts[:by] || nil}, authorize?: false))
+    unwrap(Ash.update(slot, %{promoted_by_id: opts[:by] || nil}, action: :rollback, authorize?: false))
   end
 
   def purge(slot) do
-    unwrap(Ash.update(slot, :purge, %{}, authorize?: false))
+    unwrap(Ash.update(slot, %{}, action: :purge, authorize?: false))
   end
 
   def demote_by_guard(slot) do
-    unwrap(Ash.update(slot, :demote_by_guard, %{}, authorize?: false))
+    unwrap(Ash.update(slot, %{}, action: :demote_by_guard, authorize?: false))
   end
 
   def start_shadow_run!(slot, candidate, journal \\ %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => 0, "n" => 0}) do
@@ -102,7 +102,6 @@ defmodule Promotion.Test.Acts do
   def complete_shadow_run!(run, counts, gate, opts \\ []) do
     Ash.update!(
       run,
-      :complete,
       %{
         counts: counts,
         examples: opts[:examples] || %{diverge: [], unreproducible: []},
@@ -111,6 +110,7 @@ defmodule Promotion.Test.Acts do
         complete: true,
         journal: Map.merge(run.journal || %{}, %{"digest" => opts[:digest] || "digest"})
       },
+      action: :complete,
       authorize?: false
     )
   end

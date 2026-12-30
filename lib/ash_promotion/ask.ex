@@ -195,8 +195,8 @@ defmodule AshPromotion.Ask do
         end
 
       _ =
-        Ash.update(seam_row, :record, %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
-          authorize?: false
+        Ash.update(seam_row, %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
+          action: :record, authorize?: false
         )
 
       Telemetry.shadow_diff(pointer, packet.request_id, diff["diff"] == true)
