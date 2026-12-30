@@ -5,7 +5,7 @@ defmodule AshPromotion.Changes.FailShadowRun do
 
   @impl true
   def change(changeset, _opts, _ctx) do
-    reasons = Ash.Changeset.get_argument(changeset, :gate_reasons) || []
+    reasons = Ash.Changeset.get_argument_or_attribute(changeset, :gate_reasons) || []
 
     changeset
     |> Ash.Changeset.change_attribute(:gate, :inconclusive)

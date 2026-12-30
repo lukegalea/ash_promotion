@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS test_slots (
   epoch bigint NOT NULL DEFAULT 0,
   current_candidate_id uuid,
   shadow_candidate_id uuid,
+  shadow_run_id uuid,
   retired_candidate_id uuid,
   journal jsonb,
   guard jsonb,

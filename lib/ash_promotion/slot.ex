@@ -170,6 +170,11 @@ defmodule AshPromotion.Slot do
       public? true
     end
 
+    attribute :shadow_run_id, :uuid do
+      public? true
+      description "The open shadow run for the shadow candidate."
+    end
+
     attribute :retired_candidate_id, :uuid do
       public? true
     end
