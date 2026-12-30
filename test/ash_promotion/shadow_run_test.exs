@@ -115,7 +115,7 @@ defmodule AshPromotion.ShadowRunTest do
 
       rival = Acts.propose!(slot)
       run = Acts.start_shadow_run!(slot, rival, journal(0))
-      Ash.update!(run, :fail, %{gate_reasons: ["boom"]}, authorize?: false)
+      Ash.update!(run, %{gate_reasons: ["boom"]}, action: :fail, authorize?: false)
 
       run = Ash.get!(ShadowRun, run.id, authorize?: false)
 
@@ -161,10 +161,7 @@ defmodule AshPromotion.ShadowRunTest do
   end
 
   defp seam_row(slot, candidate, seq, request, result) do
-    Ash.create!(
-      SeamRow,
-      :record,
-      %{
+    Ash.create!(SeamRow, %{
         slot_id: slot.id,
         epoch: 0,
         seq: seq,
@@ -173,8 +170,6 @@ defmodule AshPromotion.ShadowRunTest do
         result: result,
         candidate_id: candidate.id,
         latency_us: 100
-      },
-      authorize?: false
-    )
+      }, action: :record, authorize?: false)
   end
 end

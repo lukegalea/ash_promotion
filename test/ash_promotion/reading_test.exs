@@ -83,7 +83,6 @@ defmodule AshPromotion.ReadingTest do
   defp seam_row(slot, candidate, seq, result, latency_us, shadow) do
     Ash.create!(
       SeamRow,
-      :record,
       %{
         slot_id: slot.id,
         epoch: 0,
@@ -95,6 +94,7 @@ defmodule AshPromotion.ReadingTest do
         shadow: shadow,
         latency_us: latency_us
       },
+      action: :record,
       authorize?: false
     )
   end

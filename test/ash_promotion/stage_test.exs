@@ -33,19 +33,19 @@ defmodule AshPromotion.StageTest do
     candidate = Acts.propose!(slot)
     {:ok, candidate} = Acts.verify(candidate)
 
-    candidate = Ash.update!(candidate, :build_shadow, %{}, authorize?: false)
+    candidate = Ash.update!(candidate, %{}, action: :build_shadow, authorize?: false)
     assert candidate.status == :shadow
     assert AshPromotion.Stage.of(slot, candidate) == :shadow
 
-    candidate = Ash.update!(candidate, :promote, %{promoted_by_id: nil}, authorize?: false)
+    candidate = Ash.update!(candidate, %{promoted_by_id: nil}, action: :promote, authorize?: false)
     assert candidate.status == :active
     assert AshPromotion.Stage.of(slot, candidate) == :active
 
-    candidate = Ash.update!(candidate, :demote, %{}, authorize?: false)
+    candidate = Ash.update!(candidate, %{}, action: :demote, authorize?: false)
     assert candidate.status == :retired
     assert AshPromotion.Stage.of(slot, candidate) == :retired
 
-    candidate = Ash.update!(candidate, :purge, %{}, authorize?: false)
+    candidate = Ash.update!(candidate, %{}, action: :purge, authorize?: false)
     assert candidate.status == :released
     assert AshPromotion.Stage.of(slot, candidate) == :released
   end
@@ -53,7 +53,7 @@ defmodule AshPromotion.StageTest do
   test "a withdrawn draft is :withdrawn" do
     slot = Acts.open_slot!("stage.withdrawn")
     candidate = Acts.propose!(slot)
-    candidate = Ash.update!(candidate, :withdraw, %{}, authorize?: false)
+    candidate = Ash.update!(candidate, %{}, action: :withdraw, authorize?: false)
 
     assert AshPromotion.Stage.of(slot, candidate) == :withdrawn
   end

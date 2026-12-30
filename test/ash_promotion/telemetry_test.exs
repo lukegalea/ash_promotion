@@ -3,6 +3,8 @@ defmodule AshPromotion.TelemetryTest do
 
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   alias AshPromotion.ShadowRunner
 
   setup do
