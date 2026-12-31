@@ -52,6 +52,9 @@ func minimalImage() []byte {
 		outEntry = append(outEntry, 0)
 	}
 	img = append(img, outEntry...)
+
+	// row header: priority::16 = 0, outcome = 0, no comparators
+	img = append(img, 0, 0, 0, 0)
 	return img
 }
 
