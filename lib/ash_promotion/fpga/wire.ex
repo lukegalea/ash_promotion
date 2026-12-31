@@ -136,7 +136,8 @@ defmodule AshPromotion.Fpga.Wire do
       n_outcomes < 1 or n_outcomes > @max_outcomes ->
         {:bad_n_outcomes, n_outcomes}
 
-      true -> shape_problem(image, n_fields, n_outcomes)
+      true ->
+        shape_problem(image, n_fields, n_outcomes)
     end
   end
 
