@@ -55,7 +55,9 @@ defmodule AshPromotion.Fpga.WireTest do
       field_entry = <<0::8, 0::16, 0::8, 0::16, 0::size(10 * 8)>>
       outcome_entry = <<7::8, "routine"::binary, 0::size(8 * 8)>>
 
-      assert {:ok, decoded} = Wire.decode_image(<<header::binary, field_entry::binary, outcome_entry::binary>>)
+      assert {:ok, decoded} =
+               Wire.decode_image(<<header::binary, field_entry::binary, outcome_entry::binary>>)
+
       assert decoded.default_outcome == 2
     end
 

@@ -55,7 +55,7 @@ defmodule AshPromotion.Kind.Fpga do
          {:ok, parsed} <- Wire.decode_image(image),
          :ok <- check_hash(artifact, hash),
          :ok <- check_outcome_codes(parsed, decoder_opts),
-         {:ok, %{generation: generation}} <- Device.status() do
+         %{generation: generation} <- Device.status() do
       {:ok,
        %{
          image: image,
@@ -87,7 +87,7 @@ defmodule AshPromotion.Kind.Fpga do
     decoder_opts = ctx[:decoder_opts] || %{}
     outcome_map = Map.get(decoder_opts, "outcome_map") || %{}
 
-    with {:ok, %{generation: generation}} <- Device.status(),
+    with %{generation: generation} <- Device.status(),
          {:ok, words} <- Wire.encode_packet(prepared.parsed, packet.payload),
          {:ok, status, value, _tick} <- Device.evaluate(prepared.bank, words) do
       if generation == prepared.generation do
@@ -113,8 +113,8 @@ defmodule AshPromotion.Kind.Fpga do
   @impl true
   def references(prepared, _ctx) do
     case Device.status() do
-      {:ok, %{in_flight: in_flight}} -> Map.get(in_flight, prepared.bank, 0)
-      {:error, _reason} -> 0
+      %{in_flight: in_flight} -> Map.get(in_flight, prepared.bank, 0)
+      _other -> 0
     end
   end
 
