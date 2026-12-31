@@ -266,7 +266,7 @@ defmodule AshPromotion.KindFpgaTest do
     end
 
     defp candidate(image, opts \\ []) do
-      locator = %{"image" => Base.encode64(image)}
+      locator = Keyword.get(opts, :locator, %{"image" => Base.encode64(image)})
       content_hash = Keyword.get(opts, :content_hash, Image.sha256(image))
       bank = Keyword.get(opts, :bank, 0)
       outcome_codes = Keyword.get(opts, :outcome_codes, @codes)

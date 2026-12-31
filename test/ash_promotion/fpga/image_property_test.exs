@@ -73,6 +73,8 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
           assert device == direct,
                  "device #{inspect(device)} != direct #{inspect(direct)} " <>
                    "for payload #{inspect(payload)} (bundle hash #{bundle.content_hash})"
+
+          :ok
         end
       )
     end
@@ -85,6 +87,8 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
         fn mutant_bundle ->
           assert {:error, {:unsupported, _reason}} = Image.lower(mutant_bundle),
                  "expected a refusal for combining #{inspect(mutant_bundle.combining)}"
+
+          :ok
         end
       )
     end
@@ -198,9 +202,8 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
       ]
 
       bundle = Bundle.new(rules, facts, combining: :first_applicable)
-      {:ok, image} = Image.lower(bundle)
-
       codes = %{"noncompliant" => 0, "compliant" => 1, "not_applicable" => 2}
+      {:ok, image} = Image.lower(bundle, outcome_codes: codes)
       candidate = candidate(image, codes)
       assert {:ok, prepared} = Fpga.prepare(candidate, %{})
 
@@ -328,7 +331,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     end
 
     defp literal_gen(fields) do
-      bind(member_of(Map.to_list(fields)), fn {name, _type, domain, _one_of} ->
+      bind(member_of(fields), fn {name, _type, domain, _one_of} ->
         map(op_value_gen(domain), fn {op, value} -> {name, op, value} end)
       end)
     end
