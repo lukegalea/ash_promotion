@@ -10,6 +10,16 @@
 - `promote` and `rollback` are a person's act (or a governed invocation a person approved): declare
   `human_only` / approval-confirm effect posture on those actions in the host. Machinery owns `propose`,
   `verify`, `build_shadow`, `purge`, `record_reading`, `demote_by_guard`.
+- The loop that reopens ships on the Slot fragment: three `ash_oban` scheduled sweeps (reading `*/5`,
+  purge and trim `*/10`, queue `ash_promotion_sweeps`). The crons are hardcoded DSL defaults — the DSL
+  cannot read application config; declare your own trigger with a distinct name over the same
+  `sweep_*` action to add a cadence (a same-name re-declaration does not override the fragment's).
+  Purge refusals are telemetry inside the sweep, never errors; the reading sweep's guard demote and
+  `AshPromotion.Reopen.record_drift/2` are machinery — they never promote.
+- The Slot fragment gained `drift_max` (float, `nil` = no reopen): the reading sweep reopens the
+  current candidate's proposal (`check: :incomplete, code: "reopened:drift"`, through the
+  `AshPromotion.Proposal` behaviour) when shadow drift exceeds it. Run `mix ash.codegen` in the host
+  after pulling this change and migrate.
 - Evidence is keyed to hashes: a shadow run, check or approval recorded for one artifact hash never
   applies to another. A changed contract digest, candidate hash or release manifest makes recorded
   evidence stale — record new evidence, never widen the old.

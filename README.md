@@ -39,7 +39,7 @@ end
 
 | Fragment | What it carries |
 |---|---|
-| `AshPromotion.Slot` | the named point: `key`, `contract` (+ digest), `residual_route`, `epoch`, the pointer triple (`current` / `shadow` / `retired` candidate ids), `journal`, optional `guard`, last `reading` |
+| `AshPromotion.Slot` | the named point: `key`, `contract` (+ digest), `residual_route`, `epoch`, the pointer triple (`current` / `shadow` / `retired` candidate ids), `journal`, optional `guard`, `drift_max` (reopen threshold), last `reading`, and the three scheduled sweeps (`ash_oban` triggers, below) |
 | `AshPromotion.Candidate` | one versioned implementation: `kind`, `artifact` (type + key + version + content hash + locator), `claim`, decoder, linked `proposal`, pre-registered `acceptance`, `needs`, state machine `status` |
 | `AshPromotion.ShadowRun` | one replay/live comparison of a candidate against the recorded seam: counts, examples, `gate`, keyed to the candidate hash and contract digest |
 | `AshPromotion.SeamRow` | the seam journal: every real ask (epoch, sequence, request, result, latency) with the shadow's answer in its `shadow` lane |
@@ -82,6 +82,33 @@ through `AshPromotion.Residual` (question, human verdict, attention, or none). W
 set and the adapter serves live shadow, the same packet is evaluated on the shadow **after** the caller's
 answer is built, never served, written to the `SeamRow.shadow` lane, and emitted as
 `[:ash_promotion, :shadow, :diff]`.
+
+## Sweeps (the loop that reopens)
+
+Three `ash_oban` scheduled triggers ship on the `AshPromotion.Slot` fragment, all on queue
+`ash_promotion_sweeps`, each running one machinery action per slot:
+
+| Trigger | Cron (hardcoded) | Action | What it does |
+|---|---|---|---|
+| `sweep_reading` | `*/5 * * * *` | `:sweep_reading` | recomputes the reading over the CURRENT epoch's last `min(journal.max_rows, 1000)` seam rows (seq desc) and records it (`:record_reading` + `[:ash_promotion, :reading, :computed]`); a guard breach — `guard.max_unknown_share` exceeded over the last `guard.window` rows — demotes by guard while the retired candidate is unreleased (the swap records `reading.demoted_by == "guard"`) and only flags `reading.guard_breached == true` once it is released; shadow drift over the slot's `drift_max` reopens the current candidate's proposal through `AshPromotion.Reopen.record_drift/2` |
+| `sweep_purge` | `*/10 * * * *` | `:sweep_purge` | for every slot with a retired candidate (`where` in the trigger), one more `:purge` attempt — each refusal (`{:in_flight, n}`, ...) is `[:ash_promotion, :slot, :purge, :refused]` telemetry and a `Logger.warning`, never a raised error or a failed job |
+| `sweep_trim` | `*/10 * * * *` | `:sweep_trim` | when the seam row count exceeds `journal.max_rows`, deletes the oldest rows down to the cap — one `Ash.bulk_destroy/4` over the `SeamRow` fragment's `:trim` action on the selected oldest ids |
+
+The sweeps are machinery: they never promote. The guard was a person's declaration at promote time;
+the sweep only executes it. Drift never promotes anything either — a reopen marks the linked proposal
+`check: :incomplete, code: "reopened:drift"` (idempotent: an already-reopened proposal is left alone)
+and what proposes next is the host's existing machinery.
+
+**Cron override.** The crons are Spark DSL defaults — the DSL is compile-time and cannot read
+application config, so there are no `reading_cron`/`purge_cron` config keys. A host that needs a
+different cadence declares its own scheduled trigger with a **distinct name** over the same action
+(`trigger :reading_sweep, action: :sweep_reading, scheduler_cron("0 * * * *")`); the sweep actions
+are idempotent, so an extra cadence is safe. Re-declaring the same trigger name does **not** override
+the fragment's: Spark merges fragment entities by appending them, and ash_oban's transformer rewrites
+every same-identifier entity with the fragment's values, leaving duplicates behind.
+
+**DDL note:** the slot fragment carries a new `drift_max` float column (`nil` = no reopen). Hosts run
+`mix ash.codegen` after pulling this change and migrate.
 
 ## RTL (W6a)
 
@@ -134,9 +161,7 @@ config :ash_promotion,
   proposal: MyApp.Promotion.Proposals,      # AshPromotion.Proposal
   residual: MyApp.Promotion.Residual,       # AshPromotion.Residual (default: none)
   release_manifest: MyApp.ReleaseManifest,  # AshAgent.ReleaseManifest-shaped active/2
-  device: {MyApp.Device, []},               # AshPromotion.Device (default: Sim)
-  reading_cron: "*/5 * * * *",
-  purge_cron: "*/10 * * * *"
+  device: {MyApp.Device, []}                # AshPromotion.Device (default: Sim)
 ```
 
 ## Pins

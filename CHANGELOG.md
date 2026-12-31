@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+The loop that reopens (W7): three `ash_oban` scheduled sweeps on the Slot fragment — the reading
+sweep (`sweep_reading`, `*/5 * * * *`) recomputes the reading over the current epoch's last
+`min(journal.max_rows, 1000)` seam rows, demotes by guard on a breach while the retired candidate is
+unreleased (only the `reading.guard_breached` flag once it is released) and reopens the current
+candidate's proposal through `AshPromotion.Reopen.record_drift/2` when shadow drift exceeds the new
+slot attribute `drift_max` (`check: :incomplete, code: "reopened:drift"`, idempotent — hosts migrate);
+the purge sweep (`sweep_purge`, `*/10 * * * *`) retries `:purge` for every slot with a retired
+candidate, each refusal telemetry plus a warning, never a raised error; the trim sweep
+(`sweep_trim`, `*/10 * * * *`) enforces `journal.max_rows` with one `Ash.bulk_destroy/4` over the
+SeamRow fragment's new `:trim` action. The crons are hardcoded DSL defaults (the DSL cannot read
+config; `Info.reading_cron/0` and `Info.purge_cron/0` are gone) — a host overrides by declaring its
+own distinct-name trigger over the same action. `AshPromotion.Explain.from_row/2` answers "why did
+this value count" for a seam row as an `ash_provenance`-shaped plain map (steps slot → epoch →
+candidate → artifact digest → result → residual; a `:not_recorded` gap when the candidate was
+released before the row was recorded).
+
 The device contract (W2c): the `AshPromotion.Device` behaviour (init /
 capabilities / load / evaluate / activate / status / release; result
 statuses 0 answered, 1 unknown, 2 refused; `generation` names one boot of

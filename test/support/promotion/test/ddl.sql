@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS test_slots (
   journal jsonb,
   guard jsonb,
   reading jsonb,
+  drift_max double precision,
   inserted_at timestamp NOT NULL DEFAULT now(),
   updated_at timestamp NOT NULL DEFAULT now()
 );

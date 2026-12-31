@@ -6,8 +6,8 @@ defmodule Promotion.Test.Proposals do
 
   @behaviour AshPromotion.Proposal
 
-  def set(key, check, disposition) do
-    :persistent_term.put({__MODULE__, key}, %{check: check, disposition: disposition})
+  def set(key, check, disposition, code \\ nil) do
+    :persistent_term.put({__MODULE__, key}, %{check: check, disposition: disposition, code: code})
   end
 
   def clear(key) do
@@ -22,7 +22,7 @@ defmodule Promotion.Test.Proposals do
   @impl true
   def check(ref, _ctx) do
     case :persistent_term.get({__MODULE__, ref_key(ref)}, :unset) do
-      %{check: check} -> {:ok, check, nil}
+      %{check: check, code: code} -> {:ok, check, code}
       :unset -> {:ok, :unchecked, nil}
     end
   end

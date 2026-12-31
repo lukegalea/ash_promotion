@@ -8,14 +8,17 @@ defmodule Promotion.Test.Acts do
   alias AshPromotion.Error
   alias Promotion.Test.{Candidate, ShadowRun, Slot}
 
-  def open_slot!(key, contract \\ %{}) do
+  def open_slot!(key, contract \\ %{}, attrs \\ %{}) do
     Ash.create!(
       Slot,
-      %{
-        key: key,
-        contract: contract,
-        residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}
-      },
+      Map.merge(
+        %{
+          key: key,
+          contract: contract,
+          residual_route: %{"kind" => :human_verdict, "target" => "test.verdict"}
+        },
+        Map.new(attrs)
+      ),
       action: :open,
       authorize?: false
     )

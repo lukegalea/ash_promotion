@@ -44,6 +44,16 @@ defmodule AshPromotion.SeamRow do
       require_atomic? false
     end
 
+    destroy :trim do
+      description """
+      Machinery: the trim sweep (`AshPromotion.Sweeps.Trim`) deletes the
+      oldest rows beyond the journal cap with `Ash.bulk_destroy/4` over this
+      action.
+      """
+
+      accept []
+    end
+
     read :range do
       description "The replay window: rows of one slot between sequence bounds."
       argument :slot_id, :uuid, allow_nil?: false

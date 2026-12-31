@@ -54,15 +54,4 @@ defmodule AshPromotion.Info do
     end
   end
 
-  @doc "Cron expression for the reading sweep."
-  @spec reading_cron() :: String.t()
-  def reading_cron do
-    Application.get_env(:ash_promotion, :reading_cron, "*/5 * * * *")
-  end
-
-  @doc "Cron expression for the purge sweep."
-  @spec purge_cron() :: String.t()
-  def purge_cron do
-    Application.get_env(:ash_promotion, :purge_cron, "*/10 * * * *")
-  end
 end
