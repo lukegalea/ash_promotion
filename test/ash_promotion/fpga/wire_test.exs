@@ -51,13 +51,17 @@ defmodule AshPromotion.Fpga.WireTest do
       assert header ==
                <<?A, ?P, ?T, ?I, 1::8, 1::8, 0::16, 0::16, 3::8, 2::8, 0::16>>
 
-      # a zeroed 16-byte field entry, then the one outcome entry the header names
+      # a zeroed 16-byte field entry, then the three outcome entries the header names
       field_entry = <<0::8, 0::16, 0::8, 0::16, 0::size(10 * 8)>>
-      outcome_entry = <<7::8, "routine"::binary, 0::size(8 * 8)>>
+      routine = <<7::8, "routine"::binary, 0::size(8 * 8)>>
+      review = <<6::8, "review"::binary, 0::size(9 * 8)>>
+      not_applicable = <<14::8, "not_applicable"::binary, 0::size(1 * 8)>>
 
-      assert {:ok, decoded} =
-               Wire.decode_image(<<header::binary, field_entry::binary, outcome_entry::binary>>)
+      bytes =
+        <<header::binary, field_entry::binary, routine::binary, review::binary,
+          not_applicable::binary>>
 
+      assert {:ok, decoded} = Wire.decode_image(bytes)
       assert decoded.default_outcome == 2
     end
 
