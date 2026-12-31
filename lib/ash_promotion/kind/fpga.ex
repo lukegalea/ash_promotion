@@ -66,6 +66,7 @@ defmodule AshPromotion.Kind.Fpga do
        }}
     else
       :error -> {:error, {:artifact_bad_locator, "image_not_base64"}}
+      {:error, _} = error -> error
     end
   end
 

@@ -195,9 +195,10 @@ defmodule AshPromotion.Fpga.WireTest do
         default_outcome: 0
       }
 
-      {:ok, [valid, _]} = words = Wire.encode_packet(image, %{"a" => true, "b" => false})
+      words = Wire.encode_packet(image, %{"a" => true, "b" => false})
+      assert {:ok, [valid, _]} = words
       assert valid == 0b11
-      assert {:ok, 0, 0} = Wire.eval_image(image, words)
+      assert {:ok, 0, 0} = Wire.eval_image(image, elem(words, 1))
     end
   end
 
