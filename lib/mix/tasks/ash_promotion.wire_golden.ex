@@ -157,9 +157,9 @@ if Code.ensure_loaded?(Mix.Project) do
     end
 
     # deny_overrides lowering: all fire rows ahead of all compliant rows.
-    # Rule r1 (amount === 1 fires; compliant when not) and rule r2
-    # (ready === 1 fires). A packet where r1 is compliant and r2 fires must
-    # answer r2's fire, not r1's compliant.
+    # r1: when ready === 1 then noncompliant unless amount === 1;
+    # r2: when ready === 2 then noncompliant. A packet where r1 is
+    # compliant and r2 fires must answer r2's fire, not r1's compliant.
     defp deny_overrides_order_case do
       image =
         image(
@@ -167,17 +167,17 @@ if Code.ensure_loaded?(Mix.Project) do
           [],
           ["noncompliant", "compliant", "not_applicable"],
           [
-            row(0, 0, [{0, 0, 1}]),
-            row(1, 0, [{1, 0, 1}]),
-            row(2, 1, [{0, 1, 1}])
+            row(0, 0, [{1, 0, 1}, {0, 0, 1}]),
+            row(1, 0, [{1, 0, 2}]),
+            row(2, 1, [{1, 0, 1}, {0, 1, 1}])
           ],
           2
         )
 
       [
-        vector("deny_fire_wins_over_earlier_compliant", image, %{"amount" => 9, "ready" => 1}, 0, 0),
-        vector("deny_compliant_when_no_fire", image, %{"amount" => 9, "ready" => 9}, 0, 1),
-        vector("deny_not_applicable_default", image, %{}, 0, 2)
+        vector("deny_fire_wins_over_earlier_compliant", image, %{"ready" => 2, "amount" => 9}, 0, 0),
+        vector("deny_compliant_when_no_fire", image, %{"ready" => 1, "amount" => 9}, 0, 1),
+        vector("deny_not_applicable_default", image, %{"ready" => 9, "amount" => 9}, 0, 2)
       ]
     end
     defp maybe_unknown_case do
