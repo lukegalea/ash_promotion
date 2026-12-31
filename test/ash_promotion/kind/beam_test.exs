@@ -49,6 +49,16 @@ defmodule AshPromotion.KindBeamTest do
     :ok
   end
 
+  # All fixture versions are compiled up front: compiling a version loads it
+  # into this VM, and a compile arriving mid-test would load code under a
+  # parked holder - the third instance the OTP code server then purges,
+  # killing the holder (I7 exists so a slot never reaches that load). After
+  # setup_all, the only version mutations are the tests' explicit activates.
+  setup_all do
+    Enum.each(~w(v1 v2 stateful_v1), &Peers.md5!/1)
+    :ok
+  end
+
   describe "the decoder registry" do
     test "the beam kind resolves to this module and never serves a live shadow" do
       assert Beam.kind() == :beam
@@ -197,7 +207,7 @@ defmodule AshPromotion.KindBeamTest do
   describe "through a slot" do
     test "propose → verify → shadow → replay → promote → ask routes through the module" do
       slot = Acts.open_slot!(slot_key())
-      candidate = beam_candidate(slot, "v2")
+      candidate = beam_candidate_in(slot, "v2")
 
       Proposals.set(candidate.proposal["id"], :passed, :approved)
       {:ok, _verified} = Acts.verify(candidate)
@@ -245,10 +255,10 @@ defmodule AshPromotion.KindBeamTest do
   defp slot_key, do: "beam.kind.#{System.unique_integer([:positive])}"
 
   defp beam_candidate(ref, overrides \\ []) do
-    beam_candidate(Acts.open_slot!(slot_key()), ref, overrides)
+    beam_candidate_in(Acts.open_slot!(slot_key()), ref, overrides)
   end
 
-  defp beam_candidate(slot, ref, overrides) do
+  defp beam_candidate_in(slot, ref, overrides) do
     Acts.propose!(slot,
       kind: :beam,
       type: "module",
