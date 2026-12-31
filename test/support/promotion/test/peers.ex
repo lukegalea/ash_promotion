@@ -105,6 +105,13 @@ defmodule Promotion.Test.Peers do
     ensure_distribution()
     register_cleanup()
     {mod, beam, beam_path} = fixture(ref)
+
+    # The beam goes to a real file: `:code.get_object_code/1` on the peer
+    # reads the object file the module was loaded from, and a path label
+    # with no file behind it returns :error. A host builder produces a real
+    # build dir the same way.
+    File.write!(beam_path, beam)
+
     name = String.to_atom("peer_#{ref}_#{System.unique_integer([:positive])}")
 
     case :peer.start(%{name: name}) do
