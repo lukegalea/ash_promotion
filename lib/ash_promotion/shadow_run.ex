@@ -30,6 +30,7 @@ defmodule AshPromotion.ShadowRun do
         action(:run_shadow)
         read_action(:read)
         queue(:ash_promotion_shadow)
+        scheduler_cron(false)
         where(expr(is_nil(gate)))
         worker_module_name(AshPromotion.ShadowRun.AshOban.Worker.RunShadow)
         scheduler_module_name(AshPromotion.ShadowRun.AshOban.Scheduler.RunShadow)
