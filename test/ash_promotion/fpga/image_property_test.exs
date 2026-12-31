@@ -74,7 +74,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
                  "device #{inspect(device)} != direct #{inspect(direct)} " <>
                    "for payload #{inspect(payload)} (bundle hash #{bundle.content_hash})"
 
-          :ok
+          {:ok, bundle}
         end
       )
     end
@@ -88,7 +88,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
           assert {:error, {:unsupported, _reason}} = Image.lower(mutant_bundle),
                  "expected a refusal for combining #{inspect(mutant_bundle.combining)}"
 
-          :ok
+          {:ok, mutant_bundle.combining}
         end
       )
     end
@@ -206,6 +206,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
       {:ok, image} = Image.lower(bundle, outcome_codes: codes)
       candidate = candidate(image, codes)
       assert {:ok, prepared} = Fpga.prepare(candidate, %{})
+      {:ok, _} = Device.load(prepared.bank, prepared.image)
 
       expectations = [
         {%{"amount" => 1, "risk" => "high", "ready" => false}, "review"},
@@ -331,14 +332,14 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     end
 
     defp literal_gen(fields) do
-      bind(member_of(fields), fn {name, _type, domain, _one_of} ->
-        map(op_value_gen(domain), fn {op, value} -> {name, op, value} end)
+      bind(member_of(fields), fn {name, _type, value_gen, _one_of} ->
+        map(op_value_gen(value_gen), fn {op, value} -> {name, op, value} end)
       end)
     end
 
-    defp op_value_gen(domain) do
+    defp op_value_gen(value_gen) do
       bind(member_of([:has, :neg]), fn op ->
-        map(domain, fn value -> {op, value} end)
+        map(value_gen, fn value -> {op, value} end)
       end)
     end
 
