@@ -44,10 +44,10 @@ if Code.ensure_loaded?(Mix.Project) do
     defp boolean_cases do
       image =
         image(
-          [%field("flag", 1, 1)],
+          [field("flag", 1, 1)],
           [],
           ["routine", "review"],
-          [%row(0, 1, [{0, 0, 1}])],
+          [row(0, 1, [{0, 0, 1}])],
           0
         )
 
@@ -64,10 +64,10 @@ if Code.ensure_loaded?(Mix.Project) do
     defp boolean_absent_as_false_case do
       image =
         image(
-          [%field("flag", 1, 1)],
+          [field("flag", 1, 1)],
           [],
           ["routine", "review"],
-          [%row(0, 1, [{0, 0, 0}])],
+          [row(0, 1, [{0, 0, 0}])],
           0
         )
 
@@ -81,10 +81,10 @@ if Code.ensure_loaded?(Mix.Project) do
     defp integer_negative_case do
       image =
         image(
-          [%field("amount", 32, 0)],
+          [field("amount", 32, 0)],
           [],
           ["routine", "review"],
-          [%row(0, 1, [{0, 0, neg32(-3)}])],
+          [row(0, 1, [{0, 0, neg32(-3)}])],
           0
         )
 
@@ -100,10 +100,10 @@ if Code.ensure_loaded?(Mix.Project) do
     defp neg_enum_case do
       image =
         image(
-          [%field("state", 16, 2)],
+          [field("state", 16, 2)],
           ["clear", "conflict"],
           ["routine", "review"],
-          [%row(0, 1, [{0, 1, 1}])],
+          [row(0, 1, [{0, 1, 1}])],
           0
         )
 
@@ -117,10 +117,10 @@ if Code.ensure_loaded?(Mix.Project) do
     defp priority_case do
       image =
         image(
-          [%field("amount", 32, 0)],
+          [field("amount", 32, 0)],
           [],
           ["routine", "review"],
-          [%row(0, 1, [{0, 0, 5}]), %row(1, 0, [{0, 0, 7}])],
+          [row(0, 1, [{0, 0, 5}]), row(1, 0, [{0, 0, 7}])],
           0
         )
 
@@ -137,12 +137,12 @@ if Code.ensure_loaded?(Mix.Project) do
     defp compliant_row_case do
       image =
         image(
-          [%field("amount", 32, 0), %field("risk", 32, 0)],
+          [field("amount", 32, 0), field("risk", 32, 0)],
           [],
           ["routine", "review", "not_applicable"],
           [
-            %row(0, 1, [{0, 0, 1}, {1, 0, 2}]),
-            %row(1, 0, [{0, 0, 1}, {1, 1, 2}])
+            row(0, 1, [{0, 0, 1}, {1, 0, 2}]),
+            row(1, 0, [{0, 0, 1}, {1, 1, 2}])
           ],
           2
         )
@@ -161,13 +161,13 @@ if Code.ensure_loaded?(Mix.Project) do
     defp deny_overrides_order_case do
       image =
         image(
-          [%field("amount", 32, 0), %field("ready", 32, 0)],
+          [field("amount", 32, 0), field("ready", 32, 0)],
           [],
           ["noncompliant", "compliant", "not_applicable"],
           [
-            %row(0, 0, [{0, 0, 1}]),
-            %row(1, 0, [{1, 0, 1}]),
-            %row(2, 1, [{0, 1, 1}])
+            row(0, 0, [{0, 0, 1}]),
+            row(1, 0, [{1, 0, 1}]),
+            row(2, 1, [{0, 1, 1}])
           ],
           2
         )
@@ -181,12 +181,12 @@ if Code.ensure_loaded?(Mix.Project) do
     defp maybe_unknown_case do
       image =
         image(
-          [%field("amount", 32, 0x80)],
+          [field("amount", 32, 0x80)],
           [],
           ["routine", "review"],
           [
-            %row(0, 1, [{0, 0, 5}]),
-            %row(1, 0, [{0, 1, 5}])
+            row(0, 1, [{0, 0, 5}]),
+            row(1, 0, [{0, 1, 5}])
           ],
           0
         )
@@ -202,9 +202,9 @@ if Code.ensure_loaded?(Mix.Project) do
     # exactly one full validity word (bit 31 = the enum).
     defp straddle_case do
       fields =
-        Enum.map(1..31, fn i -> %field("b" <> String.pad_leading(Integer.to_string(i), 2, "0"), 1, 1) end)
+        Enum.map(1..31, fn i -> field("b" <> String.pad_leading(Integer.to_string(i), 2, "0"), 1, 1) end)
 
-      fields = fields ++ [%field("state", 16, 2)]
+      fields = fields ++ [field("state", 16, 2)]
       b31 = 30
 
       image =
@@ -212,7 +212,7 @@ if Code.ensure_loaded?(Mix.Project) do
           fields,
           ["clear"],
           ["routine", "review"],
-          [%row(0, 1, [{b31, 0, 1}]), %row(1, 0, [{b31, 1, 1}])],
+          [row(0, 1, [{b31, 0, 1}]), row(1, 0, [{b31, 1, 1}])],
           0
         )
       false_packet = Map.new(Enum.map(1..31, fn i -> {"b" <> String.pad_leading(Integer.to_string(i), 2, "0"), false} end))
@@ -225,7 +225,7 @@ if Code.ensure_loaded?(Mix.Project) do
     end
 
     defp default_only_case do
-      image = image([%field("flag", 1, 1)], [], ["routine", "review", "not_applicable"], [], 2)
+      image = image([field("flag", 1, 1)], [], ["routine", "review", "not_applicable"], [], 2)
 
       [
         vector("no_rows_answers_default", image, %{"flag" => true}, 0, 2),
