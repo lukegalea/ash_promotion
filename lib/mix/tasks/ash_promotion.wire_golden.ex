@@ -12,6 +12,8 @@ if Code.ensure_loaded?(Mix.Project) do
 
     use Mix.Task
 
+    import Bitwise
+
     alias AshPromotion.Fpga.Wire
 
     @path "test/support/fpga/wire_golden.jsonl"

@@ -63,7 +63,7 @@ defmodule AshPromotion.Device do
             }
 
   @doc false
-  @callback release(handle, bank) :: :ok | {:error, :in_flight | reason :: term()}
+  @callback release(handle, bank) :: :ok | {:error, :in_flight | term()}
 
   @device_key {AshPromotion, :device}
 
