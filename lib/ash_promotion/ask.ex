@@ -166,7 +166,7 @@ defmodule AshPromotion.Ask do
   # never serves, and writes only to the row's shadow lane.
   defp maybe_shadow(pointer, seam_row, packet, result, force_shadow?) do
     if shadow_lane?(pointer, force_shadow?) do
-      diff = run_shadow(pointer, seam_row, packet)
+      diff = run_shadow(pointer, seam_row, packet, result)
       Telemetry.shadow_diff(pointer, packet.request_id, diff["diff"] == true)
     end
 
@@ -181,7 +181,7 @@ defmodule AshPromotion.Ask do
       not is_nil(shadow_decoder) and not is_nil(pointer.shadow_prepared)
   end
 
-  defp run_shadow(pointer, seam_row, packet) do
+  defp run_shadow(pointer, seam_row, packet, result) do
     Counters.enter(pointer.shadow_candidate_id)
 
     shadow_outcome =
@@ -194,7 +194,7 @@ defmodule AshPromotion.Ask do
         Counters.leave(pointer.shadow_candidate_id)
       end
 
-    agree? = agrees?(pointer, packet, shadow_outcome)
+    agree? = agrees?(pointer, packet, result, shadow_outcome)
     diff = shadow_diff(shadow_outcome, agree?)
 
     _ =
@@ -208,7 +208,7 @@ defmodule AshPromotion.Ask do
     diff
   end
 
-  defp agrees?(pointer, packet, shadow_outcome) do
+  defp agrees?(pointer, packet, result, shadow_outcome) do
     pointer.decoder &&
       function_exported?(pointer.decoder, :agree?, 3) &&
       pointer.decoder.agree?(
