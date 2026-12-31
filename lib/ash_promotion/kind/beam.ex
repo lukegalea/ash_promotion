@@ -115,23 +115,22 @@ defmodule AshPromotion.Kind.Beam do
     ArgumentError -> {:error, {:bad_module, name}}
   end
 
-  defp module(name) when is_atom(name), do: {:ok, name}
-  defp module(name), do: {:error, {:bad_module, name}}
-
-  # A function name is remote data; the atom exists on the peer even when
-  # nothing on this node has said it yet.
-  defp function(name) when is_binary(name), do: String.to_atom(name)
-  defp function(name) when is_atom(name), do: name
-
   defp loaded?(node, mod) do
     with_peer(fn ->
       case :rpc.call(node, :code, :is_loaded, [mod]) do
-        true -> :ok
+        # :code.is_loaded/1 reports {:file, loaded_from} when loaded — the
+        # file it was loaded from, [] for in-memory code — and false when not.
+        {:file, _loaded_from} -> :ok
         false -> {:error, {:module_not_loaded, mod}}
         {:badrpc, reason} -> {:error, {:badrpc, reason}}
       end
     end)
   end
+
+  # A function name is remote data; the atom exists on the peer even when
+  # nothing on this node has said it yet.
+  defp function(name) when is_binary(name), do: String.to_atom(name)
+  defp function(name) when is_atom(name), do: name
 
   # What this adapter vouches for is a stateless function seam: a module that
   # upgrades itself through code_change/3 carries process state this adapter
@@ -248,22 +247,23 @@ defmodule AshPromotion.Kind.Beam do
 
   # Every cross-node dispatch maps a dead peer to a refusal: a peer the
   # builder booted may have stopped, and the answer is `{:error, :peer_down}`
-  # (or a tagged signal), never a crash. OTP 27 raises `{:erpc, :noconnection}`
-  # as an ErlangError; older OTPs throw `{signal, :noconnection}` — both map.
+  # (or a tagged signal), never a crash.
   @spec with_peer((-> term())) :: term() | {:error, term()}
   defp with_peer(fun) do
     fun.()
   rescue
-    e in ErlangError ->
-      case e.original do
+    e ->
+      # OTP 27's erpc raises the signal wrapped in %ErlangError{original: ...};
+      # any other exception (ours or the builder's) formats as an error.
+      # `rescue e in ErlangError` cannot be the discriminator: on this Elixir
+      # it also binds plain OTP exceptions, whose struct carries no :original.
+      case Map.get(e, :original, :not_wrapped) do
         {:erpc, :noconnection} -> {:error, :peer_down}
         {:erpc, reason} -> {:error, {:peer_signal, reason}}
         _ -> {:error, Exception.format(:error, e)}
       end
-
-    e ->
-      {:error, Exception.format(:error, e)}
   catch
+    # older OTPs throw the signal; keep the mapping portable
     :exit, {:signal, :noconnection} -> {:error, :peer_down}
     :exit, reason -> {:error, {:peer_exit, reason}}
     kind, reason -> {:error, {kind, reason}}

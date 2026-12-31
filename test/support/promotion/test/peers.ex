@@ -150,7 +150,8 @@ defmodule Promotion.Test.Peers do
 
   defp ensure_distribution do
     if not Node.alive?() do
-      if System.find_executable("epmd"), do: :os.cmd(~c"epmd -daemon")
+      if System.find_executable("epmd"), do: System.cmd("epmd", ["-daemon"])
+
       Process.sleep(100)
 
       name =
