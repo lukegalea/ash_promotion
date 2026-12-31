@@ -12,6 +12,7 @@ defmodule AshPromotion.Fpga.WireTest do
   alias AshPromotion.Fpga.Wire
 
   @golden Path.expand(Path.join(__DIR__, "../../support/fpga/wire_golden.jsonl"))
+  @int32_max_plus_one 1 <<< 31
 
   describe "decode_image/1" do
     test "round-trips a builder's image through bytes" do

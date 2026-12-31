@@ -289,12 +289,6 @@ defmodule AshPromotion.KindFpgaTest do
 
     defp load(prepared), do: {:ok, _} = Device.load(prepared.bank, prepared.image)
 
-    defp wire_words(image, payload) do
-      {:ok, parsed} = Wire.decode_image(image)
-      {:ok, words} = Wire.encode_packet(parsed, payload)
-      words
-    end
-
     defp packet(payload) do
       %AshPromotion.Packet{
         request_id: "req",
