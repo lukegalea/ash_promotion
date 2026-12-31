@@ -37,12 +37,13 @@ defmodule AshPromotion.MixProject do
       {:jason, "~> 1.4"},
       # RFC 8785 canonical JSON, for the contract digest and journal digests.
       {:jcs, "~> 0.2"},
-      # Optional integration. A host that instantiates the fragments without
-      # it compiles and tests with none of these loaded. The Model, Beam,
+      # Optional integrations. A host that instantiates the fragments without
+      # them compiles and tests with none of these loaded. The Beam,
       # Projection and Device decoders add their integrations as they land
       # (W2): a parent may not narrow a child's :only, so each arrives with
       # the constraint its dependency declares.
       {:ash_rules, github: "lukegalea/ash_rules", optional: true},
+      {:ash_judgments, github: "lukegalea/ash_judgments", optional: true},
       {:ash_postgres, "~> 2.16", only: :test},
       {:oban, "~> 2.24"},
       {:stream_data, "~> 1.1"},

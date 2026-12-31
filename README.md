@@ -47,9 +47,12 @@ end
 ## Kinds
 
 A kind is an adapter implementing `AshPromotion.Kind` (`prepare / evaluate / agree? / activate /
-references / release / live_shadow?`). Shipped: `AshPromotion.Kind.Rule` (an `AshRules` bundle, optional
-dependency `:ash_rules`). Planned: `Model`, `Beam`, `Fpga`, `Projection`. A host may ship its own
-decoder module per candidate (`decoder` attribute); the default comes from `AshPromotion.Kind.for/1`.
+references / release / live_shadow?`). Shipped: `AshPromotion.Kind.Rule` (an `AshRules` bundle,
+optional dependency `:ash_rules`) and `AshPromotion.Kind.Model` (an `AshJudgments` question_version
+with a pinned profile, optional dependency `:ash_judgments` — a shadow evaluation records a
+`mode: :shadow` row with `shadow_of`, never banded, never materialised). Planned: `Beam`, `Fpga`,
+`Projection`. A host may ship its own decoder module per candidate (`decoder` attribute); the
+default comes from `AshPromotion.Kind.for/1`.
 
 ## Dispatch
 
