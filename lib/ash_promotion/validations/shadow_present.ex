@@ -12,17 +12,23 @@ defmodule AshPromotion.Validations.ShadowPresent do
     candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
 
     if slot.shadow_candidate_id == candidate_id and not is_nil(candidate_id) do
-      with {:ok, candidate} <- Common.candidate!(slot, candidate_id) do
+      check_shadow(slot, candidate_id)
+    else
+      Refuse.refuse({:unexpected_status, :slot, :no_shadow})
+    end
+  end
+
+  defp check_shadow(slot, candidate_id) do
+    case Common.candidate!(slot, candidate_id) do
+      {:ok, candidate} ->
         if candidate.status == :shadow do
           :ok
         else
           Refuse.refuse({:unexpected_status, :candidate, candidate.status})
         end
-      else
-        {:error, reason} -> Refuse.refuse(reason)
-      end
-    else
-      Refuse.refuse({:unexpected_status, :slot, :no_shadow})
+
+      {:error, reason} ->
+        Refuse.refuse(reason)
     end
   end
 end

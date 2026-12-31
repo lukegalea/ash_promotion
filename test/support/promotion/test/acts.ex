@@ -24,34 +24,16 @@ defmodule Promotion.Test.Acts do
   def propose!(slot, opts \\ []) do
     n = System.unique_integer([:positive])
 
-    artifact = %{
-      "type" => opts[:type] || "model_profile",
-      "key" => opts[:artifact_key] || slot.key,
-      "version" => n,
-      "content_hash" => opts[:hash] || "hash-#{n}",
-      "locator" =>
-        opts[:locator] ||
-          %{
-            "answers" => %{
-              "__unknown__" => true
-            }
-          }
-    }
-
     Ash.create!(
       Candidate,
       %{
         slot_id: slot.id,
         kind: opts[:kind] || :model,
-        artifact: artifact,
+        artifact: artifact(slot, n, opts),
         claim: opts[:claim] || :equivalent,
         decoder: opts[:decoder] || Promotion.Test.Decoder,
         decoder_opts: opts[:decoder_opts] || %{},
-        proposal: %{
-          "resource" => "test.Proposal",
-          "id" => opts[:proposal_id] || "p-#{n}",
-          "digest" => "digest-#{n}"
-        },
+        proposal: proposal(n, opts),
         parent_candidate_id: opts[:parent],
         needs: opts[:needs] || [],
         acceptance: opts[:acceptance],
@@ -60,6 +42,24 @@ defmodule Promotion.Test.Acts do
       action: :propose,
       authorize?: false
     )
+  end
+
+  defp artifact(slot, n, opts) do
+    %{
+      "type" => opts[:type] || "model_profile",
+      "key" => opts[:artifact_key] || slot.key,
+      "version" => n,
+      "content_hash" => opts[:hash] || "hash-#{n}",
+      "locator" => opts[:locator] || %{"answers" => %{"__unknown__" => true}}
+    }
+  end
+
+  defp proposal(n, opts) do
+    %{
+      "resource" => "test.Proposal",
+      "id" => opts[:proposal_id] || "p-#{n}",
+      "digest" => "digest-#{n}"
+    }
   end
 
   def verify(candidate) do

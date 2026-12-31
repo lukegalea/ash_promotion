@@ -75,16 +75,16 @@ defmodule AshPromotion.Pointer do
       slot_id: slot.id,
       epoch: slot.epoch,
       candidate_id: slot.current_candidate_id,
-      kind: current && Map.get(current, :kind),
-      artifact: current && Map.get(current, :artifact),
-      prepared: current && Map.get(current, :prepared),
-      decoder: current && Map.get(current, :decoder),
-      decoder_opts: (current && Map.get(current, :decoder_opts)) || %{},
+      kind: part(current, :kind),
+      artifact: part(current, :artifact),
+      prepared: part(current, :prepared),
+      decoder: part(current, :decoder),
+      decoder_opts: decoder_opts(current),
       shadow_candidate_id: slot.shadow_candidate_id,
-      shadow_prepared: shadow && Map.get(shadow, :prepared),
-      shadow_decoder: shadow && Map.get(shadow, :decoder),
-      shadow_decoder_opts: (shadow && Map.get(shadow, :decoder_opts)) || %{},
-      live_shadow?: shadow && Map.get(shadow, :live_shadow?, false),
+      shadow_prepared: part(shadow, :prepared),
+      shadow_decoder: part(shadow, :decoder),
+      shadow_decoder_opts: decoder_opts(shadow),
+      live_shadow?: live_shadow(shadow),
       journal: slot.journal,
       residual_route: slot.residual_route
     }
@@ -119,26 +119,22 @@ defmodule AshPromotion.Pointer do
 
   # The current candidate, prepared and resolved, or %{error: reason} — a slot
   # whose current candidate no longer prepares cannot serve.
-  defp prepared(slot, candidate_id) do
-    cond do
-      is_nil(candidate_id) ->
-        nil
+  defp prepared(_slot, nil), do: nil
 
-      true ->
-        with {:ok, candidate} <- Ash.get(Info.candidate(), candidate_id, authorize?: false),
-             {:ok, prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
-             {:ok, decoder} <- AshPromotion.Kind.decoder(candidate) do
-          %{
-            candidate: candidate,
-            prepared: prepared,
-            kind: candidate.kind,
-            artifact: candidate.artifact,
-            decoder: decoder,
-            decoder_opts: candidate.decoder_opts || %{}
-          }
-        else
-          {:error, reason} -> %{error: reason}
-        end
+  defp prepared(slot, candidate_id) do
+    with {:ok, candidate} <- Ash.get(Info.candidate(), candidate_id, authorize?: false),
+         {:ok, prepared} <- AshPromotion.Kind.prepare(candidate, slot: slot),
+         {:ok, decoder} <- AshPromotion.Kind.decoder(candidate) do
+      %{
+        candidate: candidate,
+        prepared: prepared,
+        kind: candidate.kind,
+        artifact: candidate.artifact,
+        decoder: decoder,
+        decoder_opts: candidate.decoder_opts || %{}
+      }
+    else
+      {:error, reason} -> %{error: reason}
     end
   end
 
@@ -162,4 +158,13 @@ defmodule AshPromotion.Pointer do
       _ -> nil
     end
   end
+
+  defp part(nil, _key), do: nil
+  defp part(map, key), do: Map.get(map, key)
+
+  defp decoder_opts(nil), do: %{}
+  defp decoder_opts(map), do: Map.get(map, :decoder_opts) || %{}
+
+  defp live_shadow(nil), do: nil
+  defp live_shadow(shadow), do: Map.get(shadow, :live_shadow?, false)
 end

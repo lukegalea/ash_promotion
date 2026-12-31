@@ -45,21 +45,22 @@ defmodule AshPromotion.Validations.EvidenceFresh do
 
   defp manifest_fresh?(candidate) do
     case AshPromotion.Info.release_manifest() do
-      {:ok, manifest} ->
-        if is_nil(candidate.manifest_digest) do
-          :ok
-        else
-          active = manifest.active(candidate.kind, %{candidate: candidate})
+      {:ok, manifest} -> manifest_matches(candidate, manifest)
+      :error -> :ok
+    end
+  end
 
-          if active == candidate.manifest_digest do
-            :ok
-          else
-            {:error, {:stale, :manifest_changed}}
-          end
-        end
+  defp manifest_matches(candidate, manifest) do
+    if is_nil(candidate.manifest_digest) do
+      :ok
+    else
+      active = manifest.active(candidate.kind, %{candidate: candidate})
 
-      :error ->
+      if active == candidate.manifest_digest do
         :ok
+      else
+        {:error, {:stale, :manifest_changed}}
+      end
     end
   end
 

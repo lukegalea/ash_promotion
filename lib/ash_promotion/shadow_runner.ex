@@ -111,24 +111,26 @@ defmodule AshPromotion.ShadowRunner do
   defp rows(_slot, nil), do: {:error, {:no_journal, :empty}}
 
   defp rows(slot, journal) do
-    with %{
-           "from_epoch" => from_epoch,
-           "from_seq" => from_seq,
-           "to_epoch" => to_epoch,
-           "to_seq" => to_seq
-         } <- journal do
-      slot_id = slot.id
+    case journal do
+      %{
+        "from_epoch" => from_epoch,
+        "from_seq" => from_seq,
+        "to_epoch" => to_epoch,
+        "to_seq" => to_seq
+      } ->
+        slot_id = slot.id
 
-      Info.seam_row()
-      |> Ash.Query.new()
-      |> Ash.Query.filter(
-        slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
-          seq >= ^from_seq and seq <= ^to_seq
-      )
-      |> Ash.Query.sort(epoch: :asc, seq: :asc)
-      |> Ash.read(authorize?: false)
-    else
-      _ -> {:error, {:no_journal, :missing_bounds}}
+        Info.seam_row()
+        |> Ash.Query.new()
+        |> Ash.Query.filter(
+          slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+            seq >= ^from_seq and seq <= ^to_seq
+        )
+        |> Ash.Query.sort(epoch: :asc, seq: :asc)
+        |> Ash.read(authorize?: false)
+
+      _ ->
+        {:error, {:no_journal, :missing_bounds}}
     end
   end
 
@@ -270,26 +272,34 @@ defmodule AshPromotion.ShadowRunner do
     min_cases = acceptance["min_cases"] || 0
 
     if candidate.claim == :equivalent do
-      if counts.diverge == 0 and counts.agree >= min_cases do
-        :pass
-      else
-        :fail
-      end
+      equivalent_gate(counts, min_cases)
     else
-      held_out = acceptance["held_out"] || %{}
+      improves_gate(acceptance, counts, min_cases)
+    end
+  end
 
-      cond do
-        counts.errored > 0 ->
-          :inconclusive
+  defp equivalent_gate(counts, min_cases) do
+    if counts.diverge == 0 and counts.agree >= min_cases do
+      :pass
+    else
+      :fail
+    end
+  end
 
-        held_out["verdict"] in [:better, :equal] and
-          (acceptance["review_divergence"] == true or counts.diverge == 0) and
-            counts.agree >= min_cases ->
-          :pass
+  defp improves_gate(acceptance, counts, min_cases) do
+    held_out = acceptance["held_out"] || %{}
 
-        true ->
-          :fail
-      end
+    cond do
+      counts.errored > 0 ->
+        :inconclusive
+
+      held_out["verdict"] in [:better, :equal] and
+        (acceptance["review_divergence"] == true or counts.diverge == 0) and
+          counts.agree >= min_cases ->
+        :pass
+
+      true ->
+        :fail
     end
   end
 

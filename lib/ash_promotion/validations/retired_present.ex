@@ -18,15 +18,21 @@ defmodule AshPromotion.Validations.RetiredPresent do
         Refuse.refuse({:unexpected_status, :slot, :no_retired})
 
       retired_id ->
-        with {:ok, retired} <- Common.candidate!(slot, retired_id) do
-          case retired.status do
-            :retired -> :ok
-            :released -> Refuse.refuse({:retired_released, retired_id})
-            other -> Refuse.refuse({:unexpected_status, :candidate, other})
-          end
-        else
-          {:error, reason} -> Refuse.refuse(reason)
+        check_retired(slot, retired_id)
+    end
+  end
+
+  defp check_retired(slot, retired_id) do
+    case Common.candidate!(slot, retired_id) do
+      {:ok, retired} ->
+        case retired.status do
+          :retired -> :ok
+          :released -> Refuse.refuse({:retired_released, retired_id})
+          other -> Refuse.refuse({:unexpected_status, :candidate, other})
         end
+
+      {:error, reason} ->
+        Refuse.refuse(reason)
     end
   end
 end

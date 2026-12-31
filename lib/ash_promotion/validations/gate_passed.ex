@@ -17,38 +17,41 @@ defmodule AshPromotion.Validations.GatePassed do
   def validate(changeset, _opts, _ctx) do
     slot = changeset.data
     candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
-    shadow_run_resource = AshPromotion.Info.shadow_run()
 
-    with {:ok, candidate} <- Common.candidate!(slot, candidate_id) do
-      candidate_id_value = candidate.id
-      candidate_hash = candidate.artifact["content_hash"]
-      contract_digest = slot.contract_digest
-
-      shadow_run_resource
-      |> Ash.Query.new()
-      |> Ash.Query.filter(
-        candidate_id == ^candidate_id_value and candidate_hash == ^candidate_hash and
-          contract_digest == ^contract_digest and complete == true
-      )
-      |> Ash.Query.sort(inserted_at: :desc)
-      |> Ash.Query.limit(1)
-      |> Ash.read_one(authorize?: false)
-      |> case do
-        {:ok, nil} ->
-          Refuse.refuse({:no_shadow_run, {candidate.id, candidate.artifact["content_hash"]}})
-
-        {:ok, run} ->
-          if run.gate == :pass do
-            :ok
-          else
-            Refuse.refuse({:gate, run.gate})
-          end
-
-        {:error, reason} ->
-          Refuse.refuse(reason)
-      end
-    else
+    case Common.candidate!(slot, candidate_id) do
+      {:ok, candidate} -> passing_run(slot, candidate)
       {:error, reason} -> Refuse.refuse(reason)
+    end
+  end
+
+  defp passing_run(slot, candidate) do
+    shadow_run_resource = AshPromotion.Info.shadow_run()
+    candidate_id_value = candidate.id
+    candidate_hash = candidate.artifact["content_hash"]
+    contract_digest = slot.contract_digest
+
+    shadow_run_resource
+    |> Ash.Query.new()
+    |> Ash.Query.filter(
+      candidate_id == ^candidate_id_value and candidate_hash == ^candidate_hash and
+        contract_digest == ^contract_digest and complete == true
+    )
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, nil} ->
+        Refuse.refuse({:no_shadow_run, {candidate.id, candidate.artifact["content_hash"]}})
+
+      {:ok, run} ->
+        if run.gate == :pass do
+          :ok
+        else
+          Refuse.refuse({:gate, run.gate})
+        end
+
+      {:error, reason} ->
+        Refuse.refuse(reason)
     end
   end
 end

@@ -20,6 +20,8 @@ defmodule AshPromotion.Kind.Rule do
 
   @behaviour AshPromotion.Kind
 
+  alias AshRules.Ir.Bundle
+
   @impl true
   def kind, do: :rule
 
@@ -36,15 +38,23 @@ defmodule AshPromotion.Kind.Rule do
         {:error, :ash_rules_not_loaded}
 
       true ->
-        with {:ok, bundle} <- AshRules.Ir.decode(encoded) do
-          hash = AshRules.Ir.Bundle.content_hash(bundle)
+        decode_and_check(artifact, encoded)
+    end
+  end
 
-          if hash == artifact["content_hash"] do
-            {:ok, %{bundle: bundle, hash: hash}}
-          else
-            {:error, {:prepared_hash_mismatch, artifact["content_hash"], hash}}
-          end
+  defp decode_and_check(artifact, encoded) do
+    case AshRules.Ir.decode(encoded) do
+      {:ok, bundle} ->
+        hash = Bundle.content_hash(bundle)
+
+        if hash == artifact["content_hash"] do
+          {:ok, %{bundle: bundle, hash: hash}}
+        else
+          {:error, {:prepared_hash_mismatch, artifact["content_hash"], hash}}
         end
+
+      other ->
+        other
     end
   end
 

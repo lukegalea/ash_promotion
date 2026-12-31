@@ -11,14 +11,16 @@ defmodule AshPromotion.Validations.CandidateIsDraft do
     slot = changeset.data
     candidate_id = Ash.Changeset.get_argument(changeset, :candidate_id)
 
-    with {:ok, candidate} <- Common.candidate!(slot, candidate_id) do
-      if candidate.status == :draft do
-        :ok
-      else
-        Refuse.refuse({:unexpected_status, :candidate, candidate.status})
-      end
-    else
-      {:error, reason} -> Refuse.refuse(reason)
+    case Common.candidate!(slot, candidate_id) do
+      {:ok, candidate} ->
+        if candidate.status == :draft do
+          :ok
+        else
+          Refuse.refuse({:unexpected_status, :candidate, candidate.status})
+        end
+
+      {:error, reason} ->
+        Refuse.refuse(reason)
     end
   end
 end

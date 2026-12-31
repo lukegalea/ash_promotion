@@ -14,14 +14,15 @@ defmodule AshPromotion.Ask do
     request_id = Ash.UUID.generate()
     started = System.monotonic_time(:microsecond)
 
-    with {:ok, pointer} <- pointer(slot_key) do
-      Telemetry.ask_start(pointer, request_id)
+    case pointer(slot_key) do
+      {:ok, pointer} ->
+        Telemetry.ask_start(pointer, request_id)
 
-      result = serve(pointer, request, request_id, started, opts)
-      Telemetry.ask_stop(pointer, request_id, result)
+        result = serve(pointer, request, request_id, started, opts)
+        Telemetry.ask_stop(pointer, request_id, result)
 
-      {:ok, result}
-    else
+        {:ok, result}
+
       {:error, reason} ->
         {:error, reason}
     end
@@ -82,15 +83,13 @@ defmodule AshPromotion.Ask do
   end
 
   defp evaluate_current(pointer, packet) do
-    cond do
-      is_nil(pointer.decoder) or is_nil(pointer.prepared) ->
-        {:error, {:slot_not_serving, pointer.slot_key}}
-
-      true ->
-        pointer.decoder.evaluate(pointer.prepared, packet, %{
-          slot_key: pointer.slot_key,
-          decoder_opts: pointer.decoder_opts || %{}
-        })
+    if is_nil(pointer.decoder) or is_nil(pointer.prepared) do
+      {:error, {:slot_not_serving, pointer.slot_key}}
+    else
+      pointer.decoder.evaluate(pointer.prepared, packet, %{
+        slot_key: pointer.slot_key,
+        decoder_opts: pointer.decoder_opts || %{}
+      })
     end
   end
 
@@ -158,59 +157,73 @@ defmodule AshPromotion.Ask do
   # I8: the shadow evaluates the same packet AFTER the caller's answer exists,
   # never serves, and writes only to the row's shadow lane.
   defp maybe_shadow(pointer, seam_row, packet, force_shadow?) do
-    live_shadow? = pointer.live_shadow? || false
-    shadow_decoder = pointer.shadow_decoder
-
-    if (force_shadow? or not is_nil(pointer.shadow_candidate_id)) and live_shadow? and
-         not is_nil(shadow_decoder) and not is_nil(pointer.shadow_prepared) do
-      Counters.enter(pointer.shadow_candidate_id)
-
-      shadow_outcome =
-        try do
-          shadow_decoder.evaluate(pointer.shadow_prepared, packet, %{
-            shadow: true,
-            decoder_opts: pointer.shadow_decoder_opts || %{}
-          })
-        after
-          Counters.leave(pointer.shadow_candidate_id)
-        end
-
-      agree? =
-        pointer.decoder &&
-          function_exported?(pointer.decoder, :agree?, 3) &&
-          pointer.decoder.agree?(
-            served_value(pointer, packet),
-            shadow_value(shadow_outcome),
-            %{shadow: true}
-          )
-
-      diff =
-        case shadow_outcome do
-          {:ok, value} ->
-            %{"status" => "answered", "value" => safe_value(value), "diff" => agree? == false}
-
-          :unknown ->
-            %{"status" => "unknown", "value" => nil, "diff" => false}
-
-          {:error, reason} ->
-            %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(reason)}
-
-          other ->
-            %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(other)}
-        end
-
-      _ =
-        Ash.update(
-          seam_row,
-          %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
-          action: :attach_shadow,
-          authorize?: false
-        )
-
+    if shadow_lane?(pointer, force_shadow?) do
+      diff = run_shadow(pointer, seam_row, packet)
       Telemetry.shadow_diff(pointer, packet.request_id, diff["diff"] == true)
     end
 
     :ok
+  end
+
+  defp shadow_lane?(pointer, force_shadow?) do
+    live_shadow? = pointer.live_shadow? || false
+    shadow_decoder = pointer.shadow_decoder
+
+    (force_shadow? or not is_nil(pointer.shadow_candidate_id)) and live_shadow? and
+      not is_nil(shadow_decoder) and not is_nil(pointer.shadow_prepared)
+  end
+
+  defp run_shadow(pointer, seam_row, packet) do
+    Counters.enter(pointer.shadow_candidate_id)
+
+    shadow_outcome =
+      try do
+        pointer.shadow_decoder.evaluate(pointer.shadow_prepared, packet, %{
+          shadow: true,
+          decoder_opts: pointer.shadow_decoder_opts || %{}
+        })
+      after
+        Counters.leave(pointer.shadow_candidate_id)
+      end
+
+    agree? = agrees?(pointer, packet, shadow_outcome)
+    diff = shadow_diff(shadow_outcome, agree?)
+
+    _ =
+      Ash.update(
+        seam_row,
+        %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
+        action: :attach_shadow,
+        authorize?: false
+      )
+
+    diff
+  end
+
+  defp agrees?(pointer, packet, shadow_outcome) do
+    pointer.decoder &&
+      function_exported?(pointer.decoder, :agree?, 3) &&
+      pointer.decoder.agree?(
+        served_value(pointer, packet),
+        shadow_value(shadow_outcome),
+        %{shadow: true}
+      )
+  end
+
+  defp shadow_diff(shadow_outcome, agree?) do
+    case shadow_outcome do
+      {:ok, value} ->
+        %{"status" => "answered", "value" => safe_value(value), "diff" => agree? == false}
+
+      :unknown ->
+        %{"status" => "unknown", "value" => nil, "diff" => false}
+
+      {:error, reason} ->
+        %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(reason)}
+
+      other ->
+        %{"status" => "errored", "value" => nil, "diff" => false, "error" => inspect(other)}
+    end
   end
 
   # The current candidate's value for the agree? comparison, re-read from the
