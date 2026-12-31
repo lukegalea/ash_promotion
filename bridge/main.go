@@ -80,8 +80,8 @@ const (
 	// HPS-side window of the lightweight bridge (Cyclone V): the CPU maps the
 	// registers at hpsBase + 4*reg.
 	hpsBase    = 0xFF200000
-	mapPage    = 4096            // armv7 kernel page size; 0xFF200000 is a multiple
-	mapBytes   = 256             // the register file ends at 0xB0; one page is plenty
+	mapPage    = 4096           // armv7 kernel page size; 0xFF200000 is a multiple
+	mapBytes   = mapPage        // the map is one whole page: register 0xAF lives at byte 0x2FC
 	cmdEvalBit = 1 << 0          // CMD bit 0: evaluate / busy
 	pollTick   = 100 * time.Microsecond
 	pollLimit  = 2 * time.Second // a full-cap scan is well under 1 ms at 50 MHz
@@ -89,13 +89,15 @@ const (
 
 // --- register file ------------------------------------------------------------
 
-// regfile is the 32-bit word window the engine answers on. Two backends:
-// the real /dev/mem map, and a plain slice (flag -null) so the protocol
-// layer is provable on a machine without the bridge. The null backend holds
-// no engine semantics — the register semantics are the fabric's, proven by
-// the cocotb testbenches (rtl/Makefile) and on the board by the attended
-// board check; the null backend exists so CI can exercise bytes, ids and
-// refusal mapping, never to fake a device.
+// regfile is the 32-bit word window the engine answers on. Offsets are the
+// engine's WORD addresses (the register map above); the /dev/mem map places
+// word R at byte 4R, which is exactly words[R] of the uint32 view. Two
+// backends: the real /dev/mem map, and a plain slice (flag -null) so the
+// protocol layer is provable on a machine without the bridge. The null
+// backend holds no engine semantics — the register semantics are the
+// fabric's, proven by the cocotb testbenches (rtl/Makefile) and on the
+// board by the attended board check; the null backend exists so CI can
+// exercise bytes, ids and refusal mapping, never to fake a device.
 type regfile interface {
 	read(off uint32) uint32
 	write(off uint32, val uint32)
@@ -103,16 +105,17 @@ type regfile interface {
 
 type memRegs struct{ words []uint32 }
 
-func (m *memRegs) read(off uint32) uint32  { return m.words[off/4] }
-func (m *memRegs) write(off uint32, v uint32) { m.words[off/4] = v }
+func (m *memRegs) read(off uint32) uint32    { return m.words[off] }
+func (m *memRegs) write(off uint32, v uint32) { m.words[off] = v }
 
 // mmapRegs maps [base, base+mapBytes) of path as 32-bit little-endian words.
 //
 // armv7 page handling: the kernel uses 4 KiB pages, and mmap(2) requires a
 // page-aligned file offset — anything else fails with EINVAL. The lightweight
-// window base 0xFF200000 is 4 KiB-aligned, so offset == base maps the engine's
-// word 0 exactly at the start of the mapping and one page covers the whole
-// register file (0xB0 bytes). MAP_SHARED is required for stores to reach the
+// window base 0xFF200000 is 4 KiB-aligned, so offset == base maps the
+// engine's word 0 exactly at the start of the mapping, and the map is one
+// whole page — 1024 words, comfortably past the trace's last register
+// (0xAF, byte 0x2FC). MAP_SHARED is required for stores to reach the
 // fabric; armv7 Linux is little-endian, so the CPU's 32-bit stores put the
 // same word value on the AXI bus the Elixir encoder produced.
 func mmapRegs(path string, base int64) (*memRegs, func() error, error) {
