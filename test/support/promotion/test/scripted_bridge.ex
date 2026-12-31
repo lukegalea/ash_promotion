@@ -60,14 +60,26 @@ defmodule Promotion.Test.ScriptedBridge do
   @impl GenServer
   def init({:zero, opts}) do
     {:ok, listen} =
-      :gen_tcp.listen(0, mode: :binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}, backlog: 3)
+      :gen_tcp.listen(0,
+        mode: :binary,
+        active: false,
+        reuseaddr: true,
+        ip: {127, 0, 0, 1},
+        backlog: 3
+      )
 
     boot(listen, opts)
   end
 
   def init({:fixed, port, opts}) do
     {:ok, listen} =
-      :gen_tcp.listen(port, mode: :binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}, backlog: 3)
+      :gen_tcp.listen(port,
+        mode: :binary,
+        active: false,
+        reuseaddr: true,
+        ip: {127, 0, 0, 1},
+        backlog: 3
+      )
 
     boot(listen, opts)
   end
@@ -107,7 +119,8 @@ defmodule Promotion.Test.ScriptedBridge do
       epoch: 0,
       tick: 0,
       dropped: 0,
-      generation: "scripted-" <> Integer.to_string(:erlang.unique_integer([:positive, :monotonic])),
+      generation:
+        "scripted-" <> Integer.to_string(:erlang.unique_integer([:positive, :monotonic])),
       in_flight: %{0 => 0, 1 => 0}
     }
 
@@ -306,10 +319,21 @@ defmodule Promotion.Test.ScriptedBridge do
   # --- reply shells ----------------------------------------------------------
 
   defp accepted(state),
-    do: %{"ok" => true, "generation" => state.generation, "epoch" => state.epoch, "tick" => state.tick}
+    do: %{
+      "ok" => true,
+      "generation" => state.generation,
+      "epoch" => state.epoch,
+      "tick" => state.tick
+    }
 
   defp refused(state, code),
-    do: %{"ok" => false, "error" => code, "generation" => state.generation, "epoch" => state.epoch, "tick" => state.tick}
+    do: %{
+      "ok" => false,
+      "error" => code,
+      "generation" => state.generation,
+      "epoch" => state.epoch,
+      "tick" => state.tick
+    }
 
   defp encode(req, reply), do: Jason.encode!(Map.put(reply, "id", req["id"])) <> "\n"
 
