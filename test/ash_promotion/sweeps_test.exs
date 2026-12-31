@@ -27,7 +27,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 1, unknown(), 50)
     seam_row(slot, candidate, 2, answered("routine"), 100)
     seam_row(slot, candidate, 3, answered("routine"), 200)
-    seam_row(slot, candidate, 4, answered("review"), 300, residual: "route-ref")
+    seam_row(slot, candidate, 4, answered("review", residual: "route-ref"), 300)
     seam_row(slot, candidate, 5, answered("routine"), 400)
 
     assert {:ok, %{reading: reading, guard: :none, reopen: :none}} =
@@ -52,7 +52,7 @@ defmodule AshPromotion.SweepsTest do
   test "a guard breach demotes while the retired candidate is warm" do
     slot = Acts.open_slot!(slot_key())
     {slot, first} = promote_current(slot, guard: @guard)
-    {slot, second} = promote_current(slot)
+    {slot, second} = promote_current(slot, guard: @guard)
 
     assert slot.epoch == 2
 
@@ -73,7 +73,7 @@ defmodule AshPromotion.SweepsTest do
   test "after the purge the same breach only flags the reading" do
     slot = Acts.open_slot!(slot_key())
     {slot, first} = promote_current(slot, guard: @guard)
-    {slot, _second} = promote_current(slot)
+    {slot, _second} = promote_current(slot, guard: @guard)
 
     assert {:ok, _} = Acts.purge(slot)
 
@@ -91,7 +91,7 @@ defmodule AshPromotion.SweepsTest do
   test "a guard window within the threshold demotes nothing" do
     slot = Acts.open_slot!(slot_key())
     {slot, _first} = promote_current(slot, guard: @guard)
-    {slot, second} = promote_current(slot)
+    {slot, second} = promote_current(slot, guard: @guard)
 
     seam_row(slot, second, 1, answered("routine"), 100)
     seam_row(slot, second, 2, unknown(), 100)
@@ -104,6 +104,7 @@ defmodule AshPromotion.SweepsTest do
 
   test "the purge sweep's refusal is telemetry, not an error" do
     slot = Acts.open_slot!(slot_key())
+    {slot, _first} = promote_current(slot)
     {slot, retired} = promote_current(slot)
 
     handler_id = "purge-refused-test-#{System.unique_integer([:positive])}"
@@ -201,7 +202,7 @@ defmodule AshPromotion.SweepsTest do
 
     key = slot.key
 
-    assert [{^key, {:trimmed, 1}}] =
+    assert [{^key, {:ok, {:trimmed, 1}}}] =
              Enum.filter(results, fn {swept_key, _} -> swept_key == slot.key end)
 
     assert remaining_seqs(slot) == [2]
@@ -254,43 +255,48 @@ defmodule AshPromotion.SweepsTest do
     candidate = Acts.propose!(slot, opts)
     Proposals.set(candidate.proposal["id"], :passed, :approved)
     {:ok, verified} = Acts.verify(candidate)
+
     verified
   end
 
-  defp promote_current(slot, opts \\ []) do
-    candidate = verified_candidate(slot, opts)
-    {:ok, shadowed} = Acts.build_shadow(slot, candidate)
-    pass_shadow_run(candidate)
-    {:ok, promoted} = Acts.promote(shadowed, candidate, Keyword.take(opts, [:guard]))
-    {promoted, candidate}
-  end
-
-  # The run SetShadow opened for this candidate, completed with a digest
-  # recomputed over the empty journal range it declares.
+  # The run SetShadow opened for this candidate, completed with the digest
+  # recomputed over the journal range it declares.
   defp pass_shadow_run(candidate) do
     run = shadow_run_for(candidate.id)
+    rows = journal_rows(candidate.slot_id, run.journal || %{})
 
-    Acts.complete_shadow_run!(run, counts(), :pass,
-      digest: AshPromotion.ShadowRunner.journal_digest([])
-    )
-  end
-
-  defp shadow_run_for(candidate_id) do
-    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
-  end
-
-  defp counts do
-    %{
-      n: 0,
-      reproduced: 0,
-      agree: 0,
+    counts = %{
+      n: length(rows),
+      reproduced: length(rows),
+      agree: length(rows),
       diverge: 0,
       unknown_current: 0,
       unknown_candidate: 0,
       unreproducible: 0,
       errored: 0
     }
+
+    Acts.complete_shadow_run!(run, counts, :pass, digest: AshPromotion.ShadowRunner.journal_digest(rows))
   end
+
+  defp journal_rows(slot_id, journal) do
+    from_epoch = journal["from_epoch"]
+    from_seq = journal["from_seq"]
+    to_epoch = journal["to_epoch"]
+    to_seq = journal["to_seq"]
+
+    SeamRow
+    |> Ash.Query.filter(
+      slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+        seq >= ^from_seq and seq <= ^to_seq
+    )
+    |> Ash.read!(authorize?: false)
+  end
+
+  defp shadow_run_for(candidate_id) do
+    ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
+  end
+
 
   defp slot_row(slot_id) do
     Slot |> Ash.Query.filter(id: slot_id) |> Ash.read_one!(authorize?: false)

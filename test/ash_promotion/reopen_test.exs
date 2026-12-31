@@ -23,7 +23,7 @@ defmodule AshPromotion.ReopenTest do
 
     assert {:ok, %{reopen: :ok}} = Reading.run(slot)
 
-    assert [{ref, :incomplete, "reopened:drift", evidence}] = Proposals.log()
+    assert [{ref, :incomplete, "reopened:drift", evidence}] = reopens()
     assert ref == current.proposal["id"]
     assert evidence == %{"slot" => slot.key, "epoch" => 1, "drift" => 1.0}
     assert slot_row(slot.id).current_candidate_id == current.id
@@ -37,7 +37,7 @@ defmodule AshPromotion.ReopenTest do
     diverged_row(slot, current, 2)
 
     assert {:ok, %{reopen: :none}} = Reading.run(slot)
-    assert Proposals.log() == []
+    assert reopens() == []
   end
 
   test "no drift_max means no reopen, however high the drift" do
@@ -48,7 +48,7 @@ defmodule AshPromotion.ReopenTest do
     diverged_row(slot, current, 2)
 
     assert {:ok, %{reopen: :none}} = Reading.run(slot)
-    assert Proposals.log() == []
+    assert reopens() == []
   end
 
   test "reopening is idempotent — an already-reopened proposal is left alone" do
@@ -61,14 +61,14 @@ defmodule AshPromotion.ReopenTest do
     Proposals.set(current.proposal["id"], :incomplete, :proposed, "reopened:drift")
 
     assert {:ok, %{reopen: :ok}} = Reading.run(slot)
-    assert Proposals.log() == []
+    assert reopens() == []
   end
 
   test "a slot with no current candidate refuses to reopen" do
     slot = Acts.open_slot!(slot_key(), %{}, drift_max: 0.5)
 
     assert {:error, :no_current_candidate} = Reopen.record_drift(slot)
-    assert Proposals.log() == []
+    assert reopens() == []
   end
 
   test "record_drift records the evidence it is given" do
@@ -88,7 +88,15 @@ defmodule AshPromotion.ReopenTest do
     assert [
              {^ref, :incomplete, "reopened:drift",
               %{"slot" => ^key, "epoch" => 1, "drift" => 0.75}}
-           ] = Proposals.log()
+           ] = reopens()
+  end
+
+  # The log also carries the verify-time check records; only the reopens
+  # interest these tests.
+  defp reopens do
+    Enum.filter(Proposals.log(), fn {_ref, check, code, _evidence} ->
+      check == :incomplete and code == "reopened:drift"
+    end)
   end
 
   defp slot_key, do: "reopen.w7.#{System.unique_integer([:positive])}"
