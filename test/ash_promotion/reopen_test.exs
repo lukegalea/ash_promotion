@@ -11,6 +11,9 @@ defmodule AshPromotion.ReopenTest do
 
   require Ash.Query
 
+  alias AshPromotion.Reopen
+  alias AshPromotion.Sweeps.Reading
+
   test "drift over the threshold reopens the current candidate's proposal" do
     slot = Acts.open_slot!(slot_key(), %{}, drift_max: 0.5)
     {slot, current} = promote_current(slot)
@@ -18,7 +21,7 @@ defmodule AshPromotion.ReopenTest do
     diverged_row(slot, current, 1)
     diverged_row(slot, current, 2)
 
-    assert {:ok, %{reopen: :ok}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{reopen: :ok}} = Reading.run(slot)
 
     assert [{ref, :incomplete, "reopened:drift", evidence}] = Proposals.log()
     assert ref == current.proposal["id"]
@@ -33,7 +36,7 @@ defmodule AshPromotion.ReopenTest do
     diverged_row(slot, current, 1)
     diverged_row(slot, current, 2)
 
-    assert {:ok, %{reopen: :none}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{reopen: :none}} = Reading.run(slot)
     assert Proposals.log() == []
   end
 
@@ -44,7 +47,7 @@ defmodule AshPromotion.ReopenTest do
     diverged_row(slot, current, 1)
     diverged_row(slot, current, 2)
 
-    assert {:ok, %{reopen: :none}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{reopen: :none}} = Reading.run(slot)
     assert Proposals.log() == []
   end
 
@@ -57,14 +60,14 @@ defmodule AshPromotion.ReopenTest do
 
     Proposals.set(current.proposal["id"], :incomplete, :proposed, "reopened:drift")
 
-    assert {:ok, %{reopen: :ok}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{reopen: :ok}} = Reading.run(slot)
     assert Proposals.log() == []
   end
 
   test "a slot with no current candidate refuses to reopen" do
     slot = Acts.open_slot!(slot_key(), %{}, drift_max: 0.5)
 
-    assert {:error, :no_current_candidate} = AshPromotion.Reopen.record_drift(slot)
+    assert {:error, :no_current_candidate} = Reopen.record_drift(slot)
     assert Proposals.log() == []
   end
 
@@ -77,7 +80,7 @@ defmodule AshPromotion.ReopenTest do
     {:ok, slot} =
       Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false)
 
-    assert :ok = AshPromotion.Reopen.record_drift(slot)
+    assert :ok = Reopen.record_drift(slot)
 
     assert [
              {current.proposal["id"], :incomplete, "reopened:drift",

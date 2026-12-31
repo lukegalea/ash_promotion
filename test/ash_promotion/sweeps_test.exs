@@ -10,6 +10,8 @@ defmodule AshPromotion.SweepsTest do
 
   require Ash.Query
 
+  alias AshPromotion.Sweeps.{Purge, Reading, Trim}
+
   @guard %{"max_unknown_share" => 0.5, "window" => 2}
 
   # ---------------------------------------------------------------- reading
@@ -29,7 +31,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 5, answered("routine"), 400)
 
     assert {:ok, %{reading: reading, guard: :none, reopen: :none}} =
-             AshPromotion.Sweeps.Reading.run(slot)
+             Reading.run(slot)
 
     # The window is the last 4 rows of the CURRENT epoch by seq desc — rows
     # 5, 4, 3, 2; row 1's unknown never enters the reading.
@@ -57,7 +59,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, second, 1, unknown(), 100)
     seam_row(slot, second, 2, unknown(), 100)
 
-    assert {:ok, %{guard: :demoted, reopen: :none}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{guard: :demoted, reopen: :none}} = Reading.run(slot)
 
     demoted = slot_row(slot.id)
     assert demoted.epoch == 3
@@ -78,7 +80,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot_row(slot.id), first, 1, unknown(), 100)
     seam_row(slot_row(slot.id), first, 2, unknown(), 100)
 
-    assert {:ok, %{guard: :flagged}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{guard: :flagged}} = Reading.run(slot)
 
     flagged = slot_row(slot.id)
     assert flagged.reading["guard_breached"] == true
@@ -94,7 +96,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, second, 1, answered("routine"), 100)
     seam_row(slot, second, 2, unknown(), 100)
 
-    assert {:ok, %{guard: :within}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{guard: :within}} = Reading.run(slot)
     assert slot_row(slot.id).epoch == 2
   end
 
@@ -119,7 +121,7 @@ defmodule AshPromotion.SweepsTest do
     # An evaluation parked inside evaluate/3: the sweep must not raise.
     AshPromotion.Counters.enter(retired.id)
 
-    assert {:ok, {:refused, {:in_flight, 1}}} = AshPromotion.Sweeps.Purge.run(slot)
+    assert {:ok, {:refused, {:in_flight, 1}}} = Purge.run(slot)
 
     assert_received {:telemetry, [:ash_promotion, :slot, :purge, :refused], %{},
                      %{slot_key: slot.key, references: 1}}
@@ -130,11 +132,11 @@ defmodule AshPromotion.SweepsTest do
 
     AshPromotion.Counters.leave(retired.id)
 
-    assert {:ok, {:purged, purged}} = AshPromotion.Sweeps.Purge.run(slot)
+    assert {:ok, {:purged, purged}} = Purge.run(slot)
     assert purged.retired_candidate_id == nil
     assert candidate_row(retired.id).status == :released
 
-    assert {:ok, :nothing_retired} = AshPromotion.Sweeps.Purge.run(purged)
+    assert {:ok, :nothing_retired} = Purge.run(purged)
   end
 
   # ------------------------------------------------------------------- trim
@@ -151,10 +153,10 @@ defmodule AshPromotion.SweepsTest do
       seam_row(slot, candidate, seq, answered("routine"), 100)
     end
 
-    assert {:ok, {:trimmed, 2}} = AshPromotion.Sweeps.Trim.run(slot)
+    assert {:ok, {:trimmed, 2}} = Trim.run(slot)
     assert remaining_seqs(slot) == [3, 4, 5]
 
-    assert {:ok, :within_cap} = AshPromotion.Sweeps.Trim.run(slot)
+    assert {:ok, :within_cap} = Trim.run(slot)
     assert remaining_seqs(slot) == [3, 4, 5]
   end
 
@@ -193,7 +195,7 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 1, answered("routine"), 100)
     seam_row(slot, candidate, 2, answered("routine"), 100)
 
-    results = AshPromotion.Sweeps.Trim.run_all()
+    results = Trim.run_all()
 
     assert [{slot.key, {:trimmed, 1}}] = Enum.filter(results, fn {key, _} -> key == slot.key end)
     assert remaining_seqs(slot) == [2]

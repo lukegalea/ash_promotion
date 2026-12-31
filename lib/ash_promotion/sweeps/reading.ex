@@ -109,15 +109,12 @@ defmodule AshPromotion.Sweeps.Reading do
   defp reopen_on_drift(slot, reading) do
     drift = reading["drift"]
 
-    cond do
-      is_nil(slot.drift_max) or is_nil(drift) or drift <= slot.drift_max ->
-        {slot, :none}
-
-      true ->
-        {slot, Reopen.record_drift(slot)}
+    if is_nil(slot.drift_max) or is_nil(drift) or drift <= slot.drift_max do
+      {slot, :none}
+    else
+      {slot, Reopen.record_drift(slot)}
     end
   end
-
   defp reading_limit(slot) do
     slot.journal
     |> Kernel.||(%{})
