@@ -53,9 +53,15 @@ with a pinned profile, optional dependency `:ash_judgments` — a shadow evaluat
 `mode: :shadow` row with `shadow_of`, never banded, never materialised) and `AshPromotion.Kind.Fpga`
 (a wire v1 `table_image`, answered by an `AshPromotion.Device` — the double-banked
 `AshPromotion.Device.Sim` by default, the same behaviour a board bridge implements; the lowering
-`AshPromotion.Fpga.Image.lower/2` refuses anything outside the conjunction subset). Planned:
-`Beam`, `Projection`. A host may ship its own decoder module per candidate (`decoder` attribute);
-the default comes from `AshPromotion.Kind.for/1`.
+`AshPromotion.Fpga.Image.lower/2` refuses anything outside the conjunction subset) and
+`AshPromotion.Kind.Beam` (a BEAM module named by md5, prepared in a `:peer` VM the host
+builder boots from the artifact's `ref` — `AshPromotion.Kind.Beam.Builder`, `config
+:ash_promotion, beam_builder:` — answered from that peer, cut over by `:code.load_binary/3`
+with the bytes retained in `AshPromotion.Kind.Beam.Binaries` for a peerless rollback, and
+released by `:code.soft_purge/1`, never `:code.purge/1`; a candidate whose module implements
+`code_change/3` is refused at prepare — the kind is for stateless function seams).
+Planned: `Projection`. A host may ship its own decoder module per candidate (`decoder`
+attribute); the default comes from `AshPromotion.Kind.for/1`.
 
 ## Dispatch
 

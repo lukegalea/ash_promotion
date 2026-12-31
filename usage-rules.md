@@ -18,7 +18,10 @@
 - A shadow evaluation never serves a caller and never applies an effect. Its answers go to the
   `SeamRow.shadow` lane and `[:ash_promotion, :shadow, :diff]` only.
 - Purge is soft and only at zero in-flight references. Never call `:code.purge/1` from a Beam-kind
-  decoder; `release/2` returns `{:error, :in_flight}` and the sweep retries.
+  decoder; `release/2` returns `{:error, :in_flight}` and the sweep retries. A Beam candidate
+  prepares in a peer VM the host builder boots — configure `config :ash_promotion, beam_builder:
+  Module` (`AshPromotion.Kind.Beam.Builder`); without a builder every Beam candidate refuses at
+  prepare.
 - A candidate's `acceptance` map is written at `propose` and never edited after `verify`: change the gate
   by proposing a new candidate, not by editing the old gate.
 - Telemetry carries case ids only on spans and `SeamRow` rows — never as metric labels.

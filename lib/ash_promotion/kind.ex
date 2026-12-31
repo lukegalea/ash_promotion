@@ -58,6 +58,7 @@ defmodule AshPromotion.Kind do
   @default_decoders %{
     rule: AshPromotion.Kind.Rule,
     model: AshPromotion.Kind.Model,
+    beam: AshPromotion.Kind.Beam,
     fpga: AshPromotion.Kind.Fpga
   }
 
