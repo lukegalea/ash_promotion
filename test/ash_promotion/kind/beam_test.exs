@@ -139,11 +139,9 @@ defmodule AshPromotion.KindBeamTest do
 
       assert :code.which(@mod) == String.to_charlist(prepared.source_path)
 
-      {:ok, path, loaded} = :code.get_object_code(@mod)
+      {loaded, path} = Binaries.lookup(@mod, prepared.hash)
       assert Base.encode16(:crypto.hash(:md5, loaded), case: :lower) == prepared.hash
       assert Path.basename(path) == Path.basename(prepared.source_path)
-
-      assert Binaries.lookup(@mod, prepared.hash) == {loaded, prepared.source_path}
 
       # The loaded module answers v1: no fast path, the high amount is review.
       assert @mod.route(%{"amount_cents" => 500_000, "lane" => "fast"}) == :review

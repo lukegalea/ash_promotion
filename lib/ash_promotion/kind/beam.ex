@@ -145,10 +145,14 @@ defmodule AshPromotion.Kind.Beam do
     end)
   end
 
+  # `:code.get_object_code/1` returns `{Module, Binary, Filename}` — no :ok
+  # tag — or `error`, and it resolves the object file through the PEER's code
+  # path, not the loaded filename: the builder boots the peer with the build's
+  # beam directory on it (verified against OTP 27's source).
   defp object_code(node, mod) do
     with_peer(fn ->
       case :rpc.call(node, :code, :get_object_code, [mod]) do
-        {:ok, source_path, binary} when is_binary(binary) ->
+        {^mod, binary, source_path} when is_binary(binary) ->
           {:ok, source_path, binary}
 
         :error ->

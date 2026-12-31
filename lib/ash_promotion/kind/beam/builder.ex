@@ -6,7 +6,10 @@ defmodule AshPromotion.Kind.Beam.Builder do
   beam_builder: Module`.
 
   `build/2` owns the build and the boot: compile the `ref`, start the peer
-  with the build on its code path, and return the node. The decoder then
+  with the build's beam directory on its code path (`-pa`), and return the
+  node. The code path matters: the decoder pulls the bytes with
+  `:code.get_object_code/1`, which resolves the object file through the
+  peer's code path, not the loaded filename. The decoder then
   verifies what the builder produced (`:code.is_loaded/1`, the module's md5
   against the artifact's content hash) — a peer that does not hold the
   candidate's bytes is refused at prepare, never remembered broken. A

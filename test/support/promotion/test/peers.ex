@@ -114,7 +114,12 @@ defmodule Promotion.Test.Peers do
 
     name = String.to_atom("peer_#{ref}_#{System.unique_integer([:positive])}")
 
-    case :peer.start(%{name: name}) do
+    # The build dir goes on the peer's code path: get_object_code resolves
+    # the object file through it, not through the loaded filename.
+    case :peer.start(%{
+           name: name,
+           args: [~c"-pa", String.to_charlist(Path.dirname(beam_path))]
+         }) do
       {:ok, pid, node} ->
         case :rpc.call(node, :code, :load_binary, [mod, String.to_charlist(beam_path), beam]) do
           {:module, ^mod} ->
