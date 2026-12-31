@@ -25,7 +25,8 @@ defmodule AshPromotion.Fpga.Wire do
     * one outcome entry per outcome, 16 bytes, same shape — an outcome code
       is its index.
     * one row per row: `priority::16, outcome::8, n::8`, then n comparators
-      of 12 bytes: `field::16, op::8 (0 eq, 1 neq), 0::8, value::32`.
+      of 12 bytes: `field::16, op::8 (0 eq, 1 neq), 0::8, value::32`, the
+      trailing 32 bits of each comparator reserved.
 
   ## Packet words
 
@@ -438,7 +439,8 @@ defmodule AshPromotion.Fpga.Wire do
   defp encode_row(row) do
     comparators =
       Enum.map(row.comparators, fn {field_index, op, value} ->
-        <<field_index::16, op::8, 0::8, value::32>>
+        # 12 bytes: field::16, op::8, 0::8, value::32, then 32 reserved bits
+        <<field_index::16, op::8, 0::8, value::32, 0::32>>
       end)
 
     IO.iodata_to_binary([
@@ -522,7 +524,7 @@ defmodule AshPromotion.Fpga.Wire do
   defp decode_comparators(_binary, 0, _n_fields, acc), do: {:ok, Enum.reverse(acc)}
 
   defp decode_comparators(
-         <<field_index::16, op::8, 0::8, value::32, rest::binary>>,
+         <<field_index::16, op::8, 0::8, value::32, 0::32, rest::binary>>,
          n,
          n_fields,
          acc
