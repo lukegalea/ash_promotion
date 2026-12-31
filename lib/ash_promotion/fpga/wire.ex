@@ -461,7 +461,7 @@ defmodule AshPromotion.Fpga.Wire do
     end
   end
 
-  defp decode_fields(_rest, _n, _next_index, _acc), do: {:error, {:bad_image, :malformed}}
+  defp decode_fields(_rest, _n, _next_index, _acc), do: {:error, {:bad_image, :fields_bad}}
 
   defp decode_field_entry(
          <<name_len::8, name::binary-size(name_len), width::16, kind::8, valid_index::16,
@@ -478,7 +478,7 @@ defmodule AshPromotion.Fpga.Wire do
      }}
   end
 
-  defp decode_field_entry(_other, _index), do: {:error, {:bad_image, :malformed}}
+  defp decode_field_entry(_other, _index), do: {:error, {:bad_image, :field_entry_bad}}
 
   defp decode_entries(binary, 0), do: {:ok, [], binary}
   defp decode_entries(binary, n), do: decode_entries(binary, n, [])
@@ -493,7 +493,7 @@ defmodule AshPromotion.Fpga.Wire do
     end
   end
 
-  defp decode_entries(_rest, _n, _acc), do: {:error, {:bad_image, :malformed}}
+  defp decode_entries(_rest, _n, _acc), do: {:error, {:bad_image, :entries_bad}}
 
   defp decode_rows(binary, n, n_fields, n_outcomes),
     do: decode_rows(binary, n, n_fields, n_outcomes, [])
@@ -520,7 +520,7 @@ defmodule AshPromotion.Fpga.Wire do
   end
 
   defp decode_rows(_rest, _n_rows, _n_fields, _n_outcomes, _acc),
-    do: {:error, {:bad_image, :malformed}}
+    do: {:error, {:bad_image, :rows_bad}}
 
   defp decode_comparators(_binary, 0, _n_fields, acc), do: {:ok, Enum.reverse(acc)}
 
@@ -534,7 +534,7 @@ defmodule AshPromotion.Fpga.Wire do
     decode_comparators(rest, n - 1, n_fields, [{field_index, op, value} | acc])
   end
 
-  defp decode_comparators(_rest, _n, _n_fields, _acc), do: {:error, {:bad_image, :malformed}}
+  defp decode_comparators(_rest, _n, _n_fields, _acc), do: {:error, {:bad_image, :comparators_bad}}
 
   defp check_trailing(<<>>), do: :ok
   defp check_trailing(_rest), do: {:error, {:bad_image, :trailing_bytes}}
