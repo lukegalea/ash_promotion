@@ -229,8 +229,7 @@ defmodule AshPromotion.Fpga.Wire do
   def encode_packet(%__MODULE__{} = image, payload) when is_map(payload) do
     with :ok <- packet_fits_validity_word(image),
          :ok <- check_payload_keys(image, payload) do
-      {valid_bits, value_bits} = pack_fields(image, normalize_payload(payload))
-
+      {:ok, {valid_bits, value_bits}} <- pack_fields(image, normalize_payload(payload)) do
       {:ok, [valid_bits | to_words(value_bits, ceil(total_bits(image) / 32))]}
     end
   end
@@ -240,21 +239,22 @@ defmodule AshPromotion.Fpga.Wire do
   defp pack_fields(image, normalized) do
     offsets = bit_offsets(image)
 
-    Enum.reduce(image.fields, {0, 0}, fn field, {valid, values} ->
-      case Map.get(normalized, field.name) do
-        nil -> {valid, values}
-        value -> place_field(image, offsets, field, value, valid, values)
-      end
+    Enum.reduce_while(image.fields, {:ok, {0, 0}}, fn field, {:ok, acc} ->
+      place_field(image, offsets, field, Map.get(normalized, field.name), acc)
     end)
   end
 
-  defp place_field(image, offsets, field, value, valid, values) do
+  defp place_field(_image, _offsets, _field, nil, acc), do: {:cont, {:ok, acc}}
+
+  defp place_field(image, offsets, field, value, {valid, values}) do
     case field_bits(image, field, value) do
       {:ok, bits} ->
-        {valid ||| 1 <<< field.valid_index, values + (bits <<< Map.fetch!(offsets, field.index))}
+        {:cont,
+         {:ok,
+          {valid ||| 1 <<< field.valid_index, values + (bits <<< Map.fetch!(offsets, field.index))}}}
 
       {:error, _} = error ->
-        throw(error)
+        {:halt, error}
     end
   end
 
