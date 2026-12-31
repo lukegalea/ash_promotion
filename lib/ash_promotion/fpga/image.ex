@@ -245,6 +245,8 @@ defmodule AshPromotion.Fpga.Image do
     |> dense_or_error()
   end
 
+  defp assign_outcomes(_needed, _other), do: {:error, {:bad_outcome_codes, :not_a_map}}
+
   defp collect_codes(names, outcome_codes) do
     Enum.reduce_while(names, {:ok, %{}}, fn name, {:ok, acc} ->
       case code_for(name, outcome_codes) do
@@ -277,8 +279,6 @@ defmodule AshPromotion.Fpga.Image do
   end
 
   defp dense_or_error({:error, _} = error), do: error
-
-  defp assign_outcomes(_needed, _other), do: {:error, {:bad_outcome_codes, :not_a_map}}
 
   defp safe_atom(name) when is_binary(name), do: String.to_atom(name)
 
