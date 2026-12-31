@@ -172,6 +172,9 @@ defmodule AshPromotion.ShadowRunTest do
         result: result,
         candidate_id: candidate.id,
         latency_us: 100
-      }, action: :record, authorize?: false)
+      },
+      action: :record,
+      authorize?: false
+    )
   end
 end
