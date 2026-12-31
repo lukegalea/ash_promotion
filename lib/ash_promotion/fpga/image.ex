@@ -301,10 +301,10 @@ defmodule AshPromotion.Fpga.Image do
           Enum.concat(Enum.concat(fires), Enum.concat(compliants))
         end
 
-      rows =
-        ordered
-        |> Enum.with_index(fn row, priority -> %{row | priority: priority} end)
-        |> Enum.map(fn row -> Map.delete(row, :outcome_decl) end)
+      {rows, _next_priority} =
+        Enum.map_reduce(ordered, 0, fn row, priority ->
+          {Map.delete(%{row | priority: priority}, :outcome_decl), priority + 1}
+        end)
 
       if length(rows) > 65_535 do
         {:error, {:unsupported, {:too_many_rows, length(rows)}}}
