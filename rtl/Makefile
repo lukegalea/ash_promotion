@@ -1,8 +1,10 @@
-# W6a — the RTL in simulation.
+# The RTL in simulation — the W6a engine and the W6b DE10 top.
 #
 #   make lint     Verilator lint + an Icarus -g2012 parse (portability)
 #   make check    lint + the cocotb testbench (golden-replay and device
-#                 register scenarios both run)
+#                 register scenarios both run, plus the W6b DE10 top)
+#   make mister   the W6b DE10 top alone: the same golden replay and
+#                 device-register scenarios through its AXI-Lite interface
 #   make replay   the golden-vector replay over wire_golden.jsonl alone
 #   make formal   bounded SymbiYosys proofs; degrades to a notice when sby
 #                 is not installed (the sby file still ships) — never a
@@ -15,22 +17,34 @@ COCOTB_MK := $(if $(COCOTB_DIR),$(COCOTB_DIR)/Makefile.sim,)
 TOPLEVEL := table_engine
 MODULE := tb_table_engine
 VERILOG_SOURCES := $(CURDIR)/table_engine.sv
-VERILATOR_FLAGS += -Wno-fatal
+MISTER_SOURCES := $(CURDIR)/table_engine.sv \
+                  $(CURDIR)/mister/mister_axi_adapter.sv \
+                  $(CURDIR)/mister/mister_table_engine_top.sv
 
-.PHONY: lint check replay formal clean
+.PHONY: lint check replay formal mister clean
 
 lint:
 	mkdir -p sim_build
 	verilator --lint-only --top-module table_engine table_engine.sv
 	iverilog -g2012 -o sim_build/table_engine.iv table_engine.sv
+	verilator --lint-only --top-module mister_table_engine_top $(MISTER_SOURCES)
+	iverilog -g2012 -o sim_build/mister_top.iv \
+	  table_engine.sv mister/mister_axi_adapter.sv mister/mister_table_engine_top.sv
 
 check: lint
 	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
 	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb
+	$(MAKE) mister
 
 replay:
 	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
 	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb TESTCASE=test_golden_replay
+
+mister:
+	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
+	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb TOPLEVEL=mister_table_engine_top \
+	  MODULE=tb_mister_top SIM_BUILD=sim_build_mister \
+	  VERILOG_SOURCES="$(MISTER_SOURCES)"
 
 formal:
 	@if command -v sby >/dev/null 2>&1; then \

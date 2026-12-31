@@ -51,6 +51,26 @@ jobs:
         run: make -C rtl replay
       - name: RTL bounded formal
         run: make -C rtl formal
+  # W6b: the ARM-side bridge daemon — Go must vet clean, pass its protocol
+  # smoke (loopback, no board) and cross-compile to the static armv7 binary
+  # that ships, so the daemon never rots between bench sessions.
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Go vet, protocol tests, static armv7 build
+        working-directory: bridge
+        run: |
+          go vet ./...
+          go test ./...
+          make build
+      - name: md5 receipt
+        working-directory: bridge
+        run: cat mister_bridge.md5
 
   # A module or task the usage rules name must exist, and a change to what lib/
   # offers its callers comes with a change to usage-rules.md, or a commit
@@ -71,7 +91,7 @@ jobs:
   # The only required check. A suite that was skipped, failed or cancelled turns it red.
   gate:
     if: always()
-    needs: [lib, rtl, usage-rules]
+    needs: [lib, rtl, bridge, usage-rules]
     runs-on: ubuntu-latest
     steps:
       - env:

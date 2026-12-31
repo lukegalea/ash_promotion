@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+The board-free W6b half: the DE10 fabric wrapper (`rtl/mister/` —
+`mister_table_engine_top.sv` at the wire-v1 image cap behind
+`mister_axi_adapter.sv`, the AXI-Lite → Avalon adapter for the Cyclone V
+lightweight bridge at HPS `0xFF200000`; register map and bank arithmetic in
+`rtl/mister/README.md`; lint-clean standalone and simulated through the AXI
+interface by `tb_mister_top`, the same golden replay one adapter deeper),
+the ARM-side daemon (`bridge/` — `mister_bridge`, a static ARMv7 Go binary
+mapping `/dev/mem` at the bridge window; line-JSON on TCP :4317 over the
+W6a register map, generation = fabric register × boot id × reset nonce; it
+never touches `/dev/MiSTer_cmd`), the `AshPromotion.Device.Bridge` backend
+(gen_tcp to the daemon; in-flight windows in `AshPromotion.Counters`,
+`park/3` like the Sim, `{:error, :bridge_down}` on connection loss with a
+reconnect-and-re-greet, `{:error, {:bridge_protocol, reason}}` for a corrupt
+line), its scripted-daemon test suite (`Promotion.Test.ScriptedBridge`,
+loopback, evals answered through the same `Wire` encoder the board runs),
+and the CI jobs: `rtl` lints and simulates the DE10 top, `bridge` vets,
+tests and cross-compiles the Go daemon. Nothing here claims a board: the
+Quartus project, the pin constraints and the one attended `load_core` stay
+owner-gated.
+
 The loop that reopens (W7): three `ash_oban` scheduled sweeps on the Slot fragment — the reading
 sweep (`sweep_reading`, `*/5 * * * *`) recomputes the reading over the current epoch's last
 `min(journal.max_rows, 1000)` seam rows, demotes by guard on a breach while the retired candidate is

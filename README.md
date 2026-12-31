@@ -130,6 +130,54 @@ never overwrites an unread entry) — reported as `Bounded (depth 64)`, never
 claimed as unconstrained proof, and degraded to a notice where sby is absent.
 All three run in the `rtl` job of the Lean CI workflow.
 
+## The DE10 top and the board bridge (W6b, board-free half)
+
+Everything the one attended `load_core` needs, proven without a board. The
+fabric side (`rtl/mister/`): `mister_table_engine_top.sv` wraps the W6a
+engine — instantiated at the wire-v1 image cap, its dual-bank image state in
+on-chip memory (≈ 342 Kib ≈ 41.8 KiB against the 5CSEBA6's 270 M10K blocks;
+the arithmetic is in `rtl/mister/README.md`) — behind
+`mister_axi_adapter.sv`, an AXI-Lite → Avalon adapter for the Cyclone V
+lightweight bridge. The HPS reaches every register at `0xFF200000 + 4*reg`
+(the full map is the README's table); one clock domain, the HPS-to-FPGA
+interface clock at its natural 50 MHz (the engine's timing constants are
+quoted there); no pin constraints and no Quartus project here — the
+owner-side project is gated on the W6b rules of engagement. Both files lint
+standalone (Verilator + Icarus) and the top runs the golden replay and the
+device-register scenarios through its real AXI interface
+(`make -C rtl mister`, the `rtl` CI job).
+
+The ARM side (`bridge/`): `mister_bridge`, a static ARMv7 Go binary (the
+device's proven recipe: `CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7`, md5
+receipt via `make -C bridge build`) that mmaps `/dev/mem` at `0xFF200000`
+and serves line-delimited JSON on TCP `:4317` — `hello`, `load` (bank,
+base64 image), `eval` (packet words), `activate`, `status`, `release`;
+every response carries `id`, `ok`, `generation`, `epoch`, `tick`. Its
+generation composes the fabric GENERATION register with a per-boot id and a
+reset nonce, so it changes when the daemon restarts *and* when the fabric
+changes under a surviving daemon. The daemon never touches
+`/dev/MiSTer_cmd` — loading a core is the owner's attended act. CI builds
+and vets it and runs its loopback protocol smoke (`go test`) in the new
+`bridge` job; Go compiles nowhere else.
+
+The package side: `AshPromotion.Device.Bridge` implements the Device
+behaviour over `gen_tcp` to the daemon —
+`config :ash_promotion, device: {AshPromotion.Device.Bridge, url: "host:4317"}`
+— mirroring the Sim register for register: in-flight windows in
+`AshPromotion.Counters` with `park/3` as the observable hook, load and
+release refused while a bank's window is open, connection loss answered
+`{:error, :bridge_down}` (the next call reconnects and re-greets; a
+restarted daemon answers under a new generation — the drift signal), and a
+line the protocol cannot parse is `{:error, {:bridge_protocol, reason}}`.
+Its tests run against a scripted gen_tcp daemon
+(`Promotion.Test.ScriptedBridge`) that speaks the protocol from a canned
+script and answers evals through the same `Wire` encoder the board runs —
+loopback only, no Go, no board in the test suite.
+
+What remains owner-side: the Quartus project and pin constraints (rules of
+engagement), the one attended `load_core` of `ShiftLeft_<date>.rbf`, and
+`mix ash_promotion.board_check` afterwards.
+
 ## Invariants
 
 Each is a named test in this repository; each refusal is a plain tuple, shaped after
