@@ -33,6 +33,8 @@ defmodule AshPromotion.KindBeamTest do
 
   use Promotion.Test.DataCase, async: false
 
+  require Ash.Query
+
   alias AshPromotion.Kind.Beam
   alias AshPromotion.Kind.Beam.Binaries
   alias AshPromotion.Packet
