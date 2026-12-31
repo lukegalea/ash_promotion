@@ -71,9 +71,10 @@ defmodule AshPromotion.KindBeamTest do
     end
 
     test "an md5 the peer does not hold is refused, never remembered broken" do
-      candidate = beam_candidate("v1", hash: Peers.md5!("v2"))
+      expected = Peers.md5!("v2")
+      candidate = beam_candidate("v1", hash: expected)
 
-      assert {:error, {:prepared_hash_mismatch, Peers.md5!("v2"), actual}} =
+      assert {:error, {:prepared_hash_mismatch, ^expected, actual}} =
                Beam.prepare(candidate, %{})
 
       assert actual == Peers.md5!("v1")
