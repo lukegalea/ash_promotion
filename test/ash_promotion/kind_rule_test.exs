@@ -12,6 +12,9 @@ defmodule AshPromotion.KindRuleTest do
 
   use Promotion.Test.DataCase, async: false
 
+  alias AshPromotion.Kind.Rule
+  alias AshRules.Ir.Bundle
+
   if Code.ensure_loaded?(AshRules.Ir) do
     @outcome_map %{"noncompliant" => "review", "compliant" => "routine"}
 
@@ -19,8 +22,8 @@ defmodule AshPromotion.KindRuleTest do
       test "decodes the locator's bundle and matches the artifact's content hash" do
         candidate = rule_candidate()
 
-        assert {:ok, prepared} = AshPromotion.Kind.Rule.prepare(candidate, %{})
-        assert prepared.hash == AshRules.Ir.Bundle.content_hash(prepared.bundle)
+        assert {:ok, prepared} = Rule.prepare(candidate, %{})
+        assert prepared.hash == Bundle.content_hash(prepared.bundle)
         assert prepared.hash == candidate.artifact["content_hash"]
       end
 
@@ -28,7 +31,7 @@ defmodule AshPromotion.KindRuleTest do
         candidate = rule_candidate(hash: "stale-hash")
 
         assert {:error, {:prepared_hash_mismatch, "stale-hash", actual}} =
-                 AshPromotion.Kind.Rule.prepare(candidate, %{})
+                 Rule.prepare(candidate, %{})
 
         assert is_binary(actual)
       end
@@ -37,50 +40,50 @@ defmodule AshPromotion.KindRuleTest do
         rule = Map.delete(hd(bundle()["rules"]), "severity")
         candidate = rule_candidate(bundle: Map.put(bundle(), "rules", [rule]))
 
-        assert {:error, refusal} = AshPromotion.Kind.Rule.prepare(candidate, %{})
+        assert {:error, refusal} = Rule.prepare(candidate, %{})
         assert is_binary(refusal) or is_list(refusal)
       end
     end
 
     describe "evaluate/3" do
       test "a fired rule maps through the outcome map" do
-        {:ok, prepared} = AshPromotion.Kind.Rule.prepare(rule_candidate(), %{})
+        {:ok, prepared} = Rule.prepare(rule_candidate(), %{})
 
         payload = %{"premium" => true, "escalated" => true, "high_value" => true}
 
-        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) ==
+        assert Rule.evaluate(prepared, packet(payload), ctx()) ==
                  {:ok, "review"}
       end
 
       test "a compliant rule maps through the outcome map" do
-        {:ok, prepared} = AshPromotion.Kind.Rule.prepare(rule_candidate(), %{})
+        {:ok, prepared} = Rule.prepare(rule_candidate(), %{})
 
         payload = %{"premium" => true, "escalated" => false, "high_value" => false}
 
-        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) ==
+        assert Rule.evaluate(prepared, packet(payload), ctx()) ==
                  {:ok, "routine"}
       end
 
       test "a fact absent with missing: :unknown stays unknown (I9)" do
-        {:ok, prepared} = AshPromotion.Kind.Rule.prepare(rule_candidate(), %{})
+        {:ok, prepared} = Rule.prepare(rule_candidate(), %{})
 
         payload = %{"premium" => true, "escalated" => false}
 
-        assert AshPromotion.Kind.Rule.evaluate(prepared, packet(payload), ctx()) == :unknown
+        assert Rule.evaluate(prepared, packet(payload), ctx()) == :unknown
       end
 
       test "an unmapped known outcome is refused, never coerced to a default" do
         {:ok, prepared} =
-          AshPromotion.Kind.Rule.prepare(rule_candidate(bundle: all_false_bundle()), %{})
+          Rule.prepare(rule_candidate(bundle: all_false_bundle()), %{})
 
         assert {:error, {:unmapped_outcome, :not_applicable}} =
-                 AshPromotion.Kind.Rule.evaluate(prepared, packet(%{}), ctx())
+                 Rule.evaluate(prepared, packet(%{}), ctx())
       end
     end
 
     test "agree?/3 is equality" do
-      assert AshPromotion.Kind.Rule.agree?("routine", "routine", %{})
-      refute AshPromotion.Kind.Rule.agree?("routine", "review", %{})
+      assert Rule.agree?("routine", "routine", %{})
+      refute Rule.agree?("routine", "review", %{})
     end
   end
 
@@ -158,7 +161,7 @@ defmodule AshPromotion.KindRuleTest do
     hash =
       opts[:hash] ||
         case AshRules.Ir.decode(Jason.encode!(bundle)) do
-          {:ok, decoded} -> AshRules.Ir.Bundle.content_hash(decoded)
+          {:ok, decoded} -> Bundle.content_hash(decoded)
           _ -> "undecodable"
         end
 

@@ -15,6 +15,9 @@ defmodule AshPromotion.StaleTest do
 
   require Ash.Query
 
+  alias AshPromotion.StaleTest.Manifest
+  alias Promotion.Test.Repo
+
   test "verify stamps prepared_hash from the artifact content hash" do
     slot = Acts.open_slot!(slot_key())
     candidate = verified_candidate(slot, hash: "h1")
@@ -34,7 +37,7 @@ defmodule AshPromotion.StaleTest do
     pass_shadow_run(candidate)
     Proposals.set(candidate.proposal["id"], :passed, :approved)
 
-    AshPromotion.StaleTest.Manifest.set("digest-2")
+    Manifest.set("digest-2")
     assert {:error, {:stale, :manifest_changed}} = Acts.promote(shadowed, candidate)
 
     Application.delete_env(:ash_promotion, :release_manifest)
@@ -84,7 +87,7 @@ defmodule AshPromotion.StaleTest do
     assert candidate.prepared_hash == "h1"
 
     drifted =
-      Promotion.Test.Repo.update!(
+      Repo.update!(
         Ecto.Changeset.change(candidate, artifact: %{candidate.artifact | "content_hash" => "h2"})
       )
 

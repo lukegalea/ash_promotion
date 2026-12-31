@@ -6,10 +6,11 @@ defmodule Promotion.Test.DataCase do
   using do
     quote do
       alias AshPromotion.Error
+      alias Ecto.Adapters.SQL.Sandbox
       alias Promotion.Test.{Acts, Candidate, Proposals, Residual, SeamRow, ShadowRun, Slot}
 
       setup do
-        :ok = Ecto.Adapters.SQL.Sandbox.checkout(Promotion.Test.Repo)
+        :ok = Sandbox.checkout(Promotion.Test.Repo)
         Proposals.clear("default")
         Residual.clear()
         AshPromotion.Pointer.drop("never-opened")
