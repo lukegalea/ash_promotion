@@ -49,7 +49,9 @@ defmodule AshPromotion.MixProject do
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       # the Spark formatter plugin and mix spark.formatter need it
-      {:sourceror, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:sourceror, "~> 1.7", only: [:dev, :test], runtime: false},
+      # mix spark.cheat_sheets (pre-ci) needs it
+      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false}
     ]
   end
 end
