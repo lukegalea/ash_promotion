@@ -103,9 +103,23 @@ type regfile interface {
 	write(off uint32, val uint32)
 }
 
-type memRegs struct{ words []uint32 }
+type memRegs struct {
+	words []uint32
+	// null: the flag -null register file (protocol smoke). It clears the CMD
+	// busy bit on read — the one register behavior a completion-less file
+	// needs for the eval choreography (write packet, CMD, poll busy, read
+	// RESULT) to terminate. The real /dev/mem map is untouched: the fabric
+	// itself clears the bit when the scan completes.
+	null bool
+}
 
-func (m *memRegs) read(off uint32) uint32    { return m.words[off] }
+func (m *memRegs) read(off uint32) uint32 {
+	if m.null && off == regCMD {
+		return m.words[off] &^ cmdEvalBit
+	}
+	return m.words[off]
+}
+
 func (m *memRegs) write(off uint32, v uint32) { m.words[off] = v }
 
 // mmapRegs maps [base, base+mapBytes) of path as 32-bit little-endian words.
@@ -511,7 +525,7 @@ func main() {
 
 	var e *engine
 	if *nullRegs {
-		e = newEngine(&memRegs{words: make([]uint32, mapBytes/4)})
+		e = newEngine(&memRegs{words: make([]uint32, mapBytes/4), null: true})
 	} else {
 		regs, unmap, err := mmapRegs(*memPath, *base)
 		if err != nil {

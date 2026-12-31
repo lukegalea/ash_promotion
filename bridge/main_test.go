@@ -18,7 +18,7 @@ import (
 // board by the attended board check; nothing here claims to simulate them.
 
 func newNullEngine() *engine {
-	return newEngine(&memRegs{words: make([]uint32, mapBytes/4)})
+	return newEngine(&memRegs{words: make([]uint32, mapBytes/4), null: true})
 }
 
 // minimalImage hand-builds the smallest legal wire-v1 image: one boolean
