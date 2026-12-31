@@ -198,7 +198,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
       rules = [
         rule("r0", [lit("amount", 1), lit("risk", "high")], [], :noncompliant),
-        rule("r1", [lit("ready", true)], [lit("amount", 3)], :noncompliant)
+        rule("r1", [lit("ready", true)], [neg_lit("amount", 3)], :noncompliant)
       ]
 
       bundle = Bundle.new(rules, facts, combining: :first_applicable)
@@ -244,16 +244,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
           map(member_of(permutations(["aa", "bb", "cc", "dd", "ee"])), &Enum.take(&1, n))
 
         bind(names_gen, fn names ->
-          typed_gen = fixed_list(Enum.map(names, &field_spec/1))
-
-          bind(typed_gen, fn typed ->
-            value_gens =
-              Enum.map(typed, fn {name, type, domain, one_of} ->
-                map(domain, fn value -> {name, type, value, one_of} end)
-              end)
-
-            fixed_list(value_gens)
-          end)
+          fixed_list(Enum.map(names, &field_spec/1))
         end)
       end)
     end
@@ -444,6 +435,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
       do: %Predicate{op: op, subject: @subject, name: name, value: value}
 
     defp lit(name, value), do: {name, :has, value}
+    defp neg_lit(name, value), do: {name, :neg, value}
     defp lit_var(name), do: {name, :has, %Var{name: "x"}}
 
     defp one_rule_bundle(app, fails, opts \\ []) do
