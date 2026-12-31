@@ -236,7 +236,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     # fields: {name, type, value generator, one_of} - distinct by construction
     defp fields_gen do
       bind(integer(1..4), fn n ->
-        names_gen = map(shuffled(["aa", "bb", "cc", "dd", "ee"]), &Enum.take(&1, n))
+        names_gen = map(member_of(permutations(["aa", "bb", "cc", "dd", "ee"])), &Enum.take(&1, n))
 
         bind(names_gen, fn names ->
           typed_gen = fixed_list(Enum.map(names, &field_spec/1))
