@@ -258,7 +258,7 @@ defmodule AshPromotion.KindBeamTest do
     beam_candidate_in(Acts.open_slot!(slot_key()), ref, overrides)
   end
 
-  defp beam_candidate_in(slot, ref, overrides) do
+  defp beam_candidate_in(slot, ref, overrides \\ []) do
     Acts.propose!(slot,
       kind: :beam,
       type: "module",
