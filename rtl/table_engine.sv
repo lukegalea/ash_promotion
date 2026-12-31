@@ -190,17 +190,6 @@ module table_engine #(
   wire img_valid1 = active_slot1 ? sv11 : sv10;
   wire img_valid_sel = sel_bank ? img_valid1 : img_valid0;
 
-  wire load_busy0 = (load_state != LD_IDLE) && (load_bank == 1'b0);
-  wire load_busy1 = (load_state != LD_IDLE) && (load_bank == 1'b1);
-  wire load_busy_sel = sel_bank ? load_busy1 : load_busy0;
-
-  wire eval_accept = wr_eval && !busy && !load_busy_sel && img_valid_sel;
-  wire eval_refuse = wr_eval && !eval_accept;
-
-  wire act_ok = wr_act && (act_bank ? (active_slot1 ? sv11 : sv10)
-                                    : (active_slot0 ? sv01 : sv00));
-  wire rel_ok = wr_rel && ((rel_bank ? in_flight1 : in_flight0) == 8'd0) &&
-                !(rel_bank ? load_busy1 : load_busy0);
 
   wire sel_as      = sel_bank ? active_slot1 : active_slot0;
   wire [1:0] sel_slot_ix = {sel_bank, sel_as};
@@ -285,6 +274,17 @@ module table_engine #(
   reg        acc_f, acc_u, matched, any_maybe;
   reg [7:0]  matched_out;
   reg [31:0] scan_tick;
+  wire load_busy0 = (load_state != LD_IDLE) && (load_bank == 1'b0);
+  wire load_busy1 = (load_state != LD_IDLE) && (load_bank == 1'b1);
+  wire load_busy_sel = sel_bank ? load_busy1 : load_busy0;
+
+  wire eval_accept = wr_eval && !busy && !load_busy_sel && img_valid_sel;
+  wire eval_refuse = wr_eval && !eval_accept;
+
+  wire act_ok = wr_act && (act_bank ? (active_slot1 ? sv11 : sv10)
+                                    : (active_slot0 ? sv01 : sv00));
+  wire rel_ok = wr_rel && ((rel_bank ? in_flight1 : in_flight0) == 8'd0) &&
+                !(rel_bank ? load_busy1 : load_busy0);
 
   // current comparator under evaluation (combinational three-valued logic).
   // comp_base + comp_j is bounded by 2047 (256 rows x 8 comparators), so the
@@ -811,14 +811,22 @@ module table_engine #(
   reg sv00_q, sv01_q, sv10_q, sv11_q;
   reg rel_ok_b0_q, rel_ok_b1_q;
   always_ff @(posedge clk) begin
-    sv00_q <= sv00;
-    sv01_q <= sv01;
-    sv10_q <= sv10;
-    sv11_q <= sv11;
-    rel_ok_b0_q <= rel_ok_b0;
-    rel_ok_b1_q <= rel_ok_b1;
+    if (rst) begin
+      sv00_q <= 1'b0;
+      sv01_q <= 1'b0;
+      sv10_q <= 1'b0;
+      sv11_q <= 1'b0;
+      rel_ok_b0_q <= 1'b0;
+      rel_ok_b1_q <= 1'b0;
+    end else begin
+      sv00_q <= sv00;
+      sv01_q <= sv01;
+      sv10_q <= sv10;
+      sv11_q <= sv11;
+      rel_ok_b0_q <= rel_ok_b0;
+      rel_ok_b1_q <= rel_ok_b1;
+    end
   end
-
   always @(posedge clk) begin
     if (!rst) begin
       a_inflight0_nonunderflow: assert (
