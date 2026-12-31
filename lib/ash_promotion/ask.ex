@@ -203,7 +203,7 @@ defmodule AshPromotion.Ask do
         Ash.update(
           seam_row,
           %{shadow: %{"candidate_id" => pointer.shadow_candidate_id, "result" => diff}},
-          action: :record,
+          action: :attach_shadow,
           authorize?: false
         )
 
