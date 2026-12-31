@@ -25,7 +25,8 @@ defmodule AshPromotion.Sweeps.Purge do
 
   @doc "Every slot of the host (tenants are host-scoped), read then swept."
   @spec run_all() :: [
-          {String.t(), {:ok, :nothing_retired | {:purged, Ash.Resource.record()} | {:refused, term()}}}
+          {String.t(),
+           {:ok, :nothing_retired | {:purged, Ash.Resource.record()} | {:refused, term()}}}
         ]
   def run_all do
     Info.slot()

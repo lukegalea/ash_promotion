@@ -73,12 +73,16 @@ defmodule AshPromotion.ReopenTest do
     {slot, current} = promote_current(slot)
 
     reading = %{"asks" => 4, "drift" => 0.75}
-    {:ok, slot} = Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false)
+
+    {:ok, slot} =
+      Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false)
 
     assert :ok = AshPromotion.Reopen.record_drift(slot)
 
-    assert [{current.proposal["id"], :incomplete, "reopened:drift",
-             %{"slot" => slot.key, "epoch" => 1, "drift" => 0.75}}] = Proposals.log()
+    assert [
+             {current.proposal["id"], :incomplete, "reopened:drift",
+              %{"slot" => slot.key, "epoch" => 1, "drift" => 0.75}}
+           ] = Proposals.log()
   end
 
   defp slot_key, do: "reopen.w7.#{System.unique_integer([:positive])}"
@@ -121,7 +125,10 @@ defmodule AshPromotion.ReopenTest do
   # recomputed over the empty journal range it declares.
   defp pass_shadow_run(candidate) do
     run = shadow_run_for(candidate.id)
-    Acts.complete_shadow_run!(run, counts(), :pass, digest: AshPromotion.ShadowRunner.journal_digest([]))
+
+    Acts.complete_shadow_run!(run, counts(), :pass,
+      digest: AshPromotion.ShadowRunner.journal_digest([])
+    )
   end
 
   defp shadow_run_for(candidate_id) do

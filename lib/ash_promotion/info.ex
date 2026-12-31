@@ -53,5 +53,4 @@ defmodule AshPromotion.Info do
               "config :ash_promotion, device: expected {module, opts}, got #{inspect(other)}"
     end
   end
-
 end

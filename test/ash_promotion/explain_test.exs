@@ -18,7 +18,8 @@ defmodule AshPromotion.ExplainTest do
   @candidate %{artifact: %{"content_hash" => "sha256:abc"}, released_at: nil}
 
   test "the steps name slot, epoch, candidate, artifact, result and residual" do
-    %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: @candidate})
+    %{steps: steps, gaps: gaps} =
+      AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: @candidate})
 
     assert [
              %{step: :slot, value: "repeat_event.route", note: nil},
@@ -35,9 +36,12 @@ defmodule AshPromotion.ExplainTest do
   test "a residual-carrying answer names the residual ref" do
     row = put_in(@row.result["residual"], "verdict-ref")
 
-    %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(row, %{slot: @slot, candidate: @candidate})
+    %{steps: steps, gaps: gaps} =
+      AshPromotion.Explain.from_row(row, %{slot: @slot, candidate: @candidate})
 
-    assert [%{step: :residual, value: "verdict-ref"}] = Enum.filter(steps, &(&1.step == :residual))
+    assert [%{step: :residual, value: "verdict-ref"}] =
+             Enum.filter(steps, &(&1.step == :residual))
+
     assert gaps == []
   end
 
@@ -47,9 +51,12 @@ defmodule AshPromotion.ExplainTest do
       released_at: ~U[2026-12-30 00:00:00Z]
     }
 
-    %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: candidate})
+    %{steps: steps, gaps: gaps} =
+      AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: candidate})
 
-    assert [%{step: :artifact, value: "sha256:gone", note: note}] = Enum.filter(steps, &(&1.step == :artifact))
+    assert [%{step: :artifact, value: "sha256:gone", note: note}] =
+             Enum.filter(steps, &(&1.step == :artifact))
+
     assert note =~ "released"
 
     assert [
@@ -69,21 +76,30 @@ defmodule AshPromotion.ExplainTest do
       released_at: ~U[2026-12-31 18:00:00Z]
     }
 
-    %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: candidate})
+    %{steps: steps, gaps: gaps} =
+      AshPromotion.Explain.from_row(@row, %{slot: @slot, candidate: candidate})
 
-    assert [%{step: :artifact, value: "sha256:later", note: nil}] = Enum.filter(steps, &(&1.step == :artifact))
+    assert [%{step: :artifact, value: "sha256:later", note: nil}] =
+             Enum.filter(steps, &(&1.step == :artifact))
+
     assert gaps == []
   end
 
   test "no candidate in the context shows an empty artifact step and no gap" do
     %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(@row, %{slot: @slot})
 
-    assert [%{step: :artifact, value: nil, note: nil}] = Enum.filter(steps, &(&1.step == :artifact))
+    assert [%{step: :artifact, value: nil, note: nil}] =
+             Enum.filter(steps, &(&1.step == :artifact))
+
     assert gaps == []
   end
 
   test "an unknown result still explains what did not count" do
-    row = %{result: %{"status" => "unknown", "value" => nil, "residual" => nil}, epoch: 0, candidate_id: "c-9"}
+    row = %{
+      result: %{"status" => "unknown", "value" => nil, "residual" => nil},
+      epoch: 0,
+      candidate_id: "c-9"
+    }
 
     %{steps: steps, gaps: gaps} = AshPromotion.Explain.from_row(row, %{})
 

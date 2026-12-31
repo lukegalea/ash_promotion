@@ -23,7 +23,8 @@ defmodule AshPromotion.Sweeps.Trim do
     seam_row = Info.seam_row()
     max_rows = max_rows(slot)
 
-    with {:ok, count} <- Ash.count(Ash.Query.filter(seam_row, slot_id == ^slot.id), authorize?: false) do
+    with {:ok, count} <-
+           Ash.count(Ash.Query.filter(seam_row, slot_id == ^slot.id), authorize?: false) do
       case count - max_rows do
         excess when excess <= 0 -> {:ok, :within_cap}
         excess -> trim_oldest(seam_row, slot, excess)

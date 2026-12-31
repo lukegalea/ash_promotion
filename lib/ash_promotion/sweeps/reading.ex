@@ -39,7 +39,8 @@ defmodule AshPromotion.Sweeps.Reading do
     rows = window_rows(slot, max(limit, guard_window(slot)))
     reading = string_keys(Reading.compute(Enum.take(rows, limit), slot.reading))
 
-    with {:ok, slot} <- Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false) do
+    with {:ok, slot} <-
+           Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false) do
       Telemetry.reading_computed(slot, reading)
 
       with {slot, guard} <- act_on_guard(slot, rows),

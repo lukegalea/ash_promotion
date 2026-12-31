@@ -15,7 +15,11 @@ defmodule AshPromotion.SweepsTest do
   # ---------------------------------------------------------------- reading
 
   test "records the reading over the current epoch's last-N window" do
-    slot = Acts.open_slot!(slot_key(), %{}, journal: %{"record" => true, "sample" => 1.0, "max_rows" => 4})
+    slot =
+      Acts.open_slot!(slot_key(), %{},
+        journal: %{"record" => true, "sample" => 1.0, "max_rows" => 4}
+      )
+
     candidate = Acts.propose!(slot)
 
     seam_row(slot, candidate, 1, unknown(), 50)
@@ -24,7 +28,8 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 4, answered("review"), 300, residual: "route-ref")
     seam_row(slot, candidate, 5, answered("routine"), 400)
 
-    assert {:ok, %{reading: reading, guard: :none, reopen: :none}} = AshPromotion.Sweeps.Reading.run(slot)
+    assert {:ok, %{reading: reading, guard: :none, reopen: :none}} =
+             AshPromotion.Sweeps.Reading.run(slot)
 
     # The window is the last 4 rows of the CURRENT epoch by seq desc — rows
     # 5, 4, 3, 2; row 1's unknown never enters the reading.
@@ -136,7 +141,9 @@ defmodule AshPromotion.SweepsTest do
 
   test "the trim sweep deletes the oldest rows down to the cap" do
     slot =
-      Acts.open_slot!(slot_key(), %{}, journal: %{"record" => true, "sample" => 1.0, "max_rows" => 3})
+      Acts.open_slot!(slot_key(), %{},
+        journal: %{"record" => true, "sample" => 1.0, "max_rows" => 3}
+      )
 
     candidate = Acts.propose!(slot)
 
@@ -155,7 +162,9 @@ defmodule AshPromotion.SweepsTest do
 
   test "the sweep actions the triggers call run the sweeps" do
     slot =
-      Acts.open_slot!(slot_key(), %{}, journal: %{"record" => true, "sample" => 1.0, "max_rows" => 2})
+      Acts.open_slot!(slot_key(), %{},
+        journal: %{"record" => true, "sample" => 1.0, "max_rows" => 2}
+      )
 
     candidate = Acts.propose!(slot)
 
@@ -176,7 +185,9 @@ defmodule AshPromotion.SweepsTest do
 
   test "run_all sweeps every slot of the host" do
     slot =
-      Acts.open_slot!(slot_key(), %{}, journal: %{"record" => true, "sample" => 1.0, "max_rows" => 1})
+      Acts.open_slot!(slot_key(), %{},
+        journal: %{"record" => true, "sample" => 1.0, "max_rows" => 1}
+      )
 
     candidate = Acts.propose!(slot)
     seam_row(slot, candidate, 1, answered("routine"), 100)
@@ -250,7 +261,10 @@ defmodule AshPromotion.SweepsTest do
   # recomputed over the empty journal range it declares.
   defp pass_shadow_run(candidate) do
     run = shadow_run_for(candidate.id)
-    Acts.complete_shadow_run!(run, counts(), :pass, digest: AshPromotion.ShadowRunner.journal_digest([]))
+
+    Acts.complete_shadow_run!(run, counts(), :pass,
+      digest: AshPromotion.ShadowRunner.journal_digest([])
+    )
   end
 
   defp shadow_run_for(candidate_id) do
