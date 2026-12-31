@@ -121,10 +121,12 @@ defmodule AshPromotion.SweepsTest do
     # An evaluation parked inside evaluate/3: the sweep must not raise.
     AshPromotion.Counters.enter(retired.id)
 
+    key = slot.key
+
     assert {:ok, {:refused, {:in_flight, 1}}} = Purge.run(slot)
 
     assert_received {:telemetry, [:ash_promotion, :slot, :purge, :refused], %{},
-                     %{slot_key: slot.key, references: 1}}
+                     %{slot_key: ^key, references: 1}}
 
     fresh = slot_row(slot.id)
     assert fresh.retired_candidate_id == retired.id
