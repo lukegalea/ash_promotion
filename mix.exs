@@ -43,9 +43,13 @@ defmodule AshPromotion.MixProject do
       # (W2): a parent may not narrow a child's :only, so each arrives with
       # the constraint its dependency declares.
       {:ash_rules, github: "lukegalea/ash_rules", optional: true},
-      # W2 adapters' integrations. ash_events_projections and ash_judgments
-      # declare ash_postgres unrestricted, so this package may not narrow it.
-      {:ash_events_projections, github: "lukegalea/ash_events_projections", optional: true},
+      # W2 adapters' integrations. ash_events is split upstream right now:
+      # ash_events_projections binds the hex line, ash_judgments binds the
+      # `main-no-rollback` branch, and one app cannot carry both. This
+      # package carries ash_judgments; the Projection adapter is
+      # load-guarded (Code.ensure_loaded?) and its dep comes from the host,
+      # where both already coexist. ash_judgments declares ash_postgres
+      # unrestricted, so this package may not narrow it.
       {:ash_judgments, github: "lukegalea/ash_judgments", optional: true},
       {:ash_postgres, "~> 2.16"},
       {:oban, "~> 2.24"},
