@@ -123,11 +123,13 @@ defmodule AshPromotion.DeviceBridgeTest do
     GenServer.stop(ctx.daemon)
     {:ok, daemon} = ScriptedBridge.start_link(garbage_on: ["status"])
     {:ok, handle} = Bridge.init(url: "127.0.0.1:#{ScriptedBridge.port(daemon)}")
-
     assert {:error, {:bridge_protocol, _reason}} = Bridge.status(handle)
+
     # the backend survives: the next call reconnects cleanly (a fresh
-    # connection is a fresh boot, epoch 0)
-    assert %{epoch: 0} = Bridge.status(handle)
+    # connection is a fresh boot — epoch 0, the bank empty), and the
+    # garbaged command answers protocol-corrupt again
+    assert {:ok, 2, 0, 1} = Bridge.evaluate(handle, 0, [1, 1])
+    assert {:error, {:bridge_protocol, _reason}} = Bridge.status(handle)
   end
 
   test "bad banks are refused everywhere, locally", ctx do
