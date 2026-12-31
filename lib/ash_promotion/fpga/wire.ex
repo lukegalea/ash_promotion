@@ -274,6 +274,8 @@ defmodule AshPromotion.Fpga.Wire do
     end
   end
 
+  def eval_image(_image, _words), do: {:error, :words_not_a_list}
+
   defp row_statuses(image, rows, valid_bits, value_bits) do
     offsets = bit_offsets(image)
 
@@ -298,8 +300,6 @@ defmodule AshPromotion.Fpga.Wire do
       _other -> nil
     end)
   end
-
-  def eval_image(_image, _words), do: {:error, :words_not_a_list}
 
   # --- result words ----------------------------------------------------------
 
