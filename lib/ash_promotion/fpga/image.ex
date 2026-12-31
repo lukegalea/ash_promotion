@@ -298,12 +298,11 @@ defmodule AshPromotion.Fpga.Image do
         if bundle.combining == :first_applicable do
           Enum.flat_map(per_rule, fn {fire, compliants} -> [fire | compliants] end)
         else
-          fires ++ compliants
+          fires ++ Enum.concat(compliants)
         end
 
       {rows, _next_priority} =
         Enum.map_reduce(ordered, 0, fn row, priority ->
-          unless is_map(row), do: IO.inspect(ordered, label: "ordered", limit: :infinity)
           {Map.delete(%{row | priority: priority}, :outcome_decl), priority + 1}
         end)
 
