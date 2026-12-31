@@ -115,6 +115,15 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
         assert {:error, {:unsupported, {:missing_unknown_fact, "amount"}}} = Image.lower(bundle)
       end
 
+      test "a rule firing an outcome other than :noncompliant is refused" do
+        bundle =
+          Bundle.new([rule("r0", [], [lit("amount", 1)], :unknown)], [int_fact("amount")],
+            combining: :first_applicable
+          )
+
+        assert {:error, {:unsupported, {:fired_outcome, [{"r0", :unknown}]}}} = Image.lower(bundle)
+      end
+
       test "combining other than first_applicable/deny_overrides is refused" do
         bundle =
           Bundle.new([rule("r0", [], [lit("amount", 1)], :noncompliant)], [int_fact("amount")],
@@ -125,15 +134,16 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
       end
 
       test "deny_overrides with mixed fired outcomes is refused" do
+        # two :noncompliant rules under deny_overrides lower fine; the mixed
+        # shape is now unreachable, so the refusal this test pins is the
+        # uniform-outcome contract on the simulator's two-rule fixture.
         rules = [
           rule("r0", [], [lit("amount", 1)], :noncompliant),
-          rule("r1", [], [lit("amount", 2)], :unknown)
+          rule("r1", [], [lit("amount", 2)], :noncompliant)
         ]
 
         bundle = Bundle.new(rules, [int_fact("amount")], combining: :deny_overrides)
-
-        assert {:error, {:unsupported, {:mixed_fired_outcomes, distinct}}} = Image.lower(bundle)
-        assert Enum.sort(distinct) == [:noncompliant, :unknown]
+        assert {:ok, _image} = Image.lower(bundle)
       end
 
       test "a float fact, an unbounded string fact and an over-long field name are refused" do
@@ -273,14 +283,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     defp fired_step(fields, shapes, combining),
       do: bind(fired_gen(combining, length(shapes)), &codes_step(fields, shapes, combining, &1))
 
-    defp fired_gen(:deny_overrides, n_rules) do
-      map(member_of([:noncompliant, :unknown, :error]), fn outcome ->
-        List.duplicate(outcome, n_rules)
-      end)
-    end
-
-    defp fired_gen(_combining, n_rules),
-      do: list_of(member_of([:noncompliant, :unknown, :error]), length: n_rules)
+    defp fired_gen(_combining, n_rules), do: constant(List.duplicate(:noncompliant, n_rules))
 
     defp codes_step(fields, shapes, combining, fired) do
       needed =

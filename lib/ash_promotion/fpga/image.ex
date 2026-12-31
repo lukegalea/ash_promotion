@@ -14,7 +14,11 @@ defmodule AshPromotion.Fpga.Image do
   `:unknown` / the asserted outcome). The lowering is exact for:
 
     * `combining: :first_applicable` — Direct is literally the first
-      non-`:not_applicable` rule outcome in id order. Each rule lowers to a
+      non-`:not_applicable` rule outcome in id order. Each rule must assert
+      `:noncompliant` when it fires (a rule firing `:unknown`/`:error`
+      makes Direct's overall that outcome untouched — never mapped, I9 —
+      which a first-match table cannot answer without coercion, so it is
+      refused). Each rule lowers to a
       fire row (its applicability comparators, then its failure conditions,
       all `eq`, asserting the rule's outcome) followed by one compliant row
       per failure condition (applicability as guards, the failure condition
@@ -193,9 +197,10 @@ defmodule AshPromotion.Fpga.Image do
   defp lower_outcomes(bundle, opts) do
     distinct = bundle.rules |> Enum.map(fn rule -> rule.outcome.outcome end) |> Enum.uniq()
 
+
     cond do
       not declarations_valid?(bundle) ->
-        {:error, {:unsupported, {:missing_outcome_declaration, Enum.map(bundle.rules, & &1.id)}}}
+        {:error, {:unsupported, {:fired_outcome, bad_fired_outcomes(bundle)}}}
 
       bundle.combining == :deny_overrides and length(distinct) > 1 ->
         {:error, {:unsupported, {:mixed_fired_outcomes, distinct}}}
@@ -222,14 +227,24 @@ defmodule AshPromotion.Fpga.Image do
     end
   end
 
-  # A rule that fires asserts `:noncompliant | :unknown | :error` — what
-  # `AshRules.Ir.OutcomeDeclaration.new/2` admits. `:deny_overrides` is only
-  # first-match when no two rules can fire differently — refused above.
+  # A rule that fires must assert `:noncompliant` — what almost every rule
+  # asserts, and the only fired outcome a first-match table can carry: a
+  # rule firing `:unknown`/`:error` makes Direct's overall that outcome
+  # untouched (never mapped, I9), which the table cannot answer without
+  # coercing it into a value. `:deny_overrides` is only first-match when no
+  # two rules can fire differently — refused above.
   defp declarations_valid?(bundle) do
     Enum.all?(bundle.rules, fn rule ->
-      match?(%OutcomeDeclaration{}, rule.outcome) and
-        rule.outcome.outcome in [:noncompliant, :unknown, :error]
+      match?(%OutcomeDeclaration{}, rule.outcome) and rule.outcome.outcome == :noncompliant
     end)
+  end
+
+  defp bad_fired_outcomes(bundle) do
+    bundle.rules
+    |> Enum.filter(fn rule ->
+      not match?(%OutcomeDeclaration{}, rule.outcome) or rule.outcome.outcome != :noncompliant
+    end)
+    |> Enum.map(fn rule -> {rule.id, rule.outcome && rule.outcome.outcome} end)
   end
 
   defp assign_outcomes(needed, nil) do
