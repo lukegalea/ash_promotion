@@ -483,7 +483,7 @@ defmodule AshPromotion.Fpga.Wire do
   defp decode_entries(binary, 0), do: {:ok, [], binary}
   defp decode_entries(binary, n), do: decode_entries(binary, n, [])
 
-  defp decode_entries(<<entry::binary-size(@entry_bytes), rest::binary>>, n, acc) do
+  defp decode_entries(<<entry::binary-size(16), rest::binary>>, n, acc) do
     case entry do
       <<len::8, string::binary-size(len), _pad::binary>> when len <= @entry_max_string ->
         decode_entries(rest, n - 1, [string | acc])
