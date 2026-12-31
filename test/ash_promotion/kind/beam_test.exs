@@ -197,7 +197,7 @@ defmodule AshPromotion.KindBeamTest do
   describe "through a slot" do
     test "propose → verify → shadow → replay → promote → ask routes through the module" do
       slot = Acts.open_slot!(slot_key())
-      candidate = beam_candidate("v2")
+      candidate = beam_candidate(slot, "v2")
 
       Proposals.set(candidate.proposal["id"], :passed, :approved)
       {:ok, _verified} = Acts.verify(candidate)
@@ -245,8 +245,10 @@ defmodule AshPromotion.KindBeamTest do
   defp slot_key, do: "beam.kind.#{System.unique_integer([:positive])}"
 
   defp beam_candidate(ref, overrides \\ []) do
-    slot = Acts.open_slot!(slot_key())
+    beam_candidate(Acts.open_slot!(slot_key()), ref, overrides)
+  end
 
+  defp beam_candidate(slot, ref, overrides) do
     Acts.propose!(slot,
       kind: :beam,
       type: "module",
