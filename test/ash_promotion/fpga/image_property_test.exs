@@ -247,13 +247,12 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
                 map(domain, fn value -> {name, type, value, one_of} end)
               end)
 
-            constant(value_gens)
+            fixed_list(value_gens)
           end)
         end)
       end)
     end
 
-    defp constant(list), do: fixed_list(list)
 
     defp field_spec(name) do
       one_of([
