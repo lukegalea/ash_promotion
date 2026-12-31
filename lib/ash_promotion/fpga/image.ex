@@ -303,6 +303,7 @@ defmodule AshPromotion.Fpga.Image do
 
       {rows, _next_priority} =
         Enum.map_reduce(ordered, 0, fn row, priority ->
+          if priority == 0, do: IO.inspect(row, label: "ordered[0]", limit: :infinity)
           {Map.delete(%{row | priority: priority}, :outcome_decl), priority + 1}
         end)
 
