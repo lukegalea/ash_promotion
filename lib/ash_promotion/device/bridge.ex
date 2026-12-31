@@ -49,7 +49,7 @@ defmodule AshPromotion.Device.Bridge do
     url = Keyword.get(opts, :url, "127.0.0.1:4317")
 
     with {:ok, host, port} <- parse_url(url) do
-      AshPromotion.Device.Bridge.Session.start_link(host, port)
+      __MODULE__.Session.start_link(host, port)
     end
   end
 

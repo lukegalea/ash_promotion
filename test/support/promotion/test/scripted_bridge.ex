@@ -224,62 +224,62 @@ defmodule Promotion.Test.ScriptedBridge do
     bank = req["bank"]
 
     cond do
-      bad_bank?(bank) ->
-        {refused(state, "bad_bank"), state}
-
-      state.in_flight[bank] > 0 ->
-        {refused(state, "in_flight"), state}
-
-      true ->
-        case req["image"] && Base.decode64(req["image"]) do
-          {:ok, bytes} ->
-            case Wire.decode_image(bytes) do
-              {:ok, parsed} ->
-                {accepted(state), %{state | banks: Map.put(state.banks, bank, parsed)}}
-
-              {:error, _} ->
-                {refused(state, "bad_image"), state}
-            end
-
-          _ ->
-            {refused(state, "bad_image"), state}
-        end
+      bad_bank?(bank) -> {refused(state, "bad_bank"), state}
+      state.in_flight[bank] > 0 -> {refused(state, "in_flight"), state}
+      true -> load_image(req, state, bank)
     end
   end
 
+  defp load_image(req, state, bank) do
+    with {:ok, bytes} <- decode_image(req["image"]),
+         {:ok, parsed} <- Wire.decode_image(bytes) do
+      {accepted(state), %{state | banks: Map.put(state.banks, bank, parsed)}}
+    else
+      _ -> {refused(state, "bad_image"), state}
+    end
+  end
+
+  defp decode_image(raw) when is_binary(raw), do: Base.decode64(raw)
+  defp decode_image(_raw), do: :error
+
   defp eval(req, state) do
     bank = req["bank"]
-    words = req["packet"]
 
     cond do
-      bad_bank?(bank) ->
-        {refused(state, "bad_bank"), state}
+      bad_bank?(bank) -> {refused(state, "bad_bank"), state}
+      bad_words?(req["packet"]) -> {refused(state, "bad_packet"), state}
+      true -> eval_words(req, state, bank)
+    end
+  end
 
-      not is_list(words) or words == [] or length(words) > 16 ->
+  defp bad_words?(words), do: not is_list(words) or words == [] or length(words) > 16
+
+  defp eval_words(req, state, bank) do
+    case Map.get(state.banks, bank) do
+      nil -> eval_refused(state)
+      image -> eval_answer(state, image, req["packet"])
+    end
+  end
+
+  # an empty bank answers the refused status and counts a drop, like the Sim
+  defp eval_refused(state) do
+    tick = state.tick + 1
+    state2 = %{state | tick: tick, dropped: state.dropped + 1}
+
+    {accepted(state2) |> Map.merge(%{"status" => 2, "value" => 0, "tick" => tick}), state2}
+  end
+
+  defp eval_answer(state, image, words) do
+    case Wire.eval_image(image, words) do
+      {:ok, status, value} ->
+        tick = state.tick + 1
+        state2 = %{state | tick: tick}
+
+        {accepted(state2) |> Map.merge(%{"status" => status, "value" => value, "tick" => tick}),
+         state2}
+
+      {:error, _} ->
         {refused(state, "bad_packet"), state}
-
-      true ->
-        case Map.get(state.banks, bank) do
-          nil ->
-            tick = state.tick + 1
-            state2 = %{state | tick: tick, dropped: state.dropped + 1}
-
-            {accepted(state2)
-             |> Map.merge(%{"status" => 2, "value" => 0, "tick" => tick}), state2}
-
-          image ->
-            case Wire.eval_image(image, words) do
-              {:ok, status, value} ->
-                tick = state.tick + 1
-                state2 = %{state | tick: tick}
-
-                {accepted(state2)
-                 |> Map.merge(%{"status" => status, "value" => value, "tick" => tick}), state2}
-
-              {:error, _} ->
-                {refused(state, "bad_packet"), state}
-            end
-        end
     end
   end
 
