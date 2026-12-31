@@ -220,7 +220,7 @@ defmodule AshPromotion.Device.Bridge do
 
     defp round_trip(st, cmd, extra) do
       id = st.next_id
-      body = Jason.encode!(Map.merge(%{"id" => id, "cmd" => cmd}, extra))
+      body = Jason.encode!(Map.merge(%{"id" => id, "cmd" => cmd}, extra)) <> "\n"
 
       with :ok <- :gen_tcp.send(st.socket, body),
            {:ok, line} <- recv_line(st.socket, ""),
@@ -258,7 +258,7 @@ defmodule AshPromotion.Device.Bridge do
 
     defp raw_request(st, cmd, extra) do
       id = st.next_id
-      body = Jason.encode!(Map.merge(%{"id" => id, "cmd" => cmd}, extra))
+      body = Jason.encode!(Map.merge(%{"id" => id, "cmd" => cmd}, extra)) <> "\n"
 
       with :ok <- :gen_tcp.send(st.socket, body),
            {:ok, line} <- recv_line(st.socket, ""),
