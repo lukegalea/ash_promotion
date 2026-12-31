@@ -387,7 +387,7 @@ defmodule AshPromotion.Fpga.Image do
       var?(subject) or var?(value) ->
         {:error, {:unsupported, {:variable_predicate, rule.id, name}}}
 
-      op != phase_op(phase) ->
+      op not in [:has, :neg] ->
         {:error, {:unsupported, {:op, rule.id, op}}}
 
       not is_map_key(field_indexes, name) ->
@@ -396,6 +396,7 @@ defmodule AshPromotion.Fpga.Image do
       true ->
         lower_comparator(
           op,
+          phase,
           Map.fetch!(field_indexes, name),
           Map.fetch!(schema, name),
           value,
@@ -407,15 +408,19 @@ defmodule AshPromotion.Fpga.Image do
   defp comparator(_other, _phase, rule, _schema, _field_indexes, _symbol_ids),
     do: {:error, {:unsupported, {:bad_predicate, rule.id}}}
 
-  defp phase_op(:eq), do: :has
-  defp phase_op(:neq), do: :neg
-
-  defp lower_comparator(op, field_index, fact, value, symbol_ids) do
+  # The fire row tests each literal as it stands; a compliant row tests the
+  # complement - the clause is false exactly when the complement holds.
+  defp lower_comparator(op, phase, field_index, fact, value, symbol_ids) do
     case literal_value(value, fact, symbol_ids) do
-      {:ok, wire_value} -> {:ok, {field_index, if(op == :has, do: 0, else: 1), wire_value}}
+      {:ok, wire_value} -> {:ok, {field_index, wire_op(op, phase), wire_value}}
       {:error, _} = error -> error
     end
   end
+
+  defp wire_op(:has, :eq), do: 0
+  defp wire_op(:neg, :eq), do: 1
+  defp wire_op(:has, :neq), do: 1
+  defp wire_op(:neg, :neq), do: 0
 
   defp var?(%Var{}), do: true
   defp var?(_), do: false

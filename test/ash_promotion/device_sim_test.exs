@@ -145,7 +145,7 @@ defmodule AshPromotion.DeviceSimTest do
           outcome_codes: %{
             "noncompliant" => code,
             "compliant" => rem(code + 1, 2),
-            "not_applicable" => rem(code + 1, 2)
+            "not_applicable" => 2
           }
         )
 

@@ -233,21 +233,36 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
     defp bundle_and_packet, do: bind(fields_gen(), &shapes_step/1)
 
-    # fields: {name, type, value generator, one_of}
+    # fields: {name, type, value generator, one_of} - distinct by construction
     defp fields_gen do
-      uniq_list_of(
-        bind(member_of(["aa", "bb", "cc", "dd"]), fn name ->
-          one_of([
-            constant({name, :integer, integer(-64..64), nil}),
-            constant({name, :boolean, boolean(), nil}),
-            bind(member_of([["v1", "v2"], ["v2", "v3"], ["v1", "v3", "v4"]]), fn one_of ->
-              constant({name, :atom, member_of(one_of), one_of})
-            end)
-          ])
-        end),
-        length: 1..4,
-        uniq_by: &elem(&1, 0)
-      )
+      bind(integer(1..4), fn n ->
+        names_gen = map(shuffled(["aa", "bb", "cc", "dd", "ee"]), &Enum.take(&1, n))
+
+        bind(names_gen, fn names ->
+          typed_gen = fixed_list(Enum.map(names, &field_spec/1))
+
+          bind(typed_gen, fn typed ->
+            value_gens =
+              Enum.map(typed, fn {name, type, domain, one_of} ->
+                map(domain, fn value -> {name, type, value, one_of} end)
+              end)
+
+            constant(value_gens)
+          end)
+        end)
+      end)
+    end
+
+    defp constant(list), do: fixed_list(list)
+
+    defp field_spec(name) do
+      one_of([
+        constant({name, :integer, integer(-64..64), nil}),
+        constant({name, :boolean, boolean(), nil}),
+        bind(member_of([["v1", "v2"], ["v2", "v3"], ["v1", "v3", "v4"]]), fn one_of ->
+          constant({name, :atom, member_of(one_of), one_of})
+        end)
+      ])
     end
 
     defp shapes_step(fields),
