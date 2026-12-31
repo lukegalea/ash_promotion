@@ -150,6 +150,8 @@ defmodule AshPromotion.Kind.Projection do
     end
   end
 
+  defp md5(binary), do: Base.encode16(:crypto.hash(:md5, binary), case: :lower)
+
   defp prepared_hash_matches(candidate, hash) do
     if hash == candidate.artifact["content_hash"] do
       :ok
