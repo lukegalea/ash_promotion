@@ -106,16 +106,10 @@ defmodule Promotion.Test.Peers do
     register_cleanup()
     {mod, beam, beam_path} = fixture(ref)
 
-    # The beam goes to a real file: `:code.get_object_code/1` on the peer
-    # reads the object file the module was loaded from, and a path label
-    # with no file behind it returns :error. A host builder produces a real
-    # build dir the same way.
-    File.write!(beam_path, beam)
-
     name = String.to_atom("peer_#{ref}_#{System.unique_integer([:positive])}")
 
     # The build dir goes on the peer's code path: get_object_code resolves
-    # the object file through it, not through the loaded filename.
+    # the object file through it, as <dir>/<Module>.beam.
     case :peer.start(%{
            name: name,
            args: [~c"-pa", String.to_charlist(Path.dirname(beam_path))]
@@ -140,19 +134,25 @@ defmodule Promotion.Test.Peers do
     file = Map.fetch!(@fixtures, ref)
 
     case :persistent_term.get({__MODULE__, :fixture, ref}, nil) do
-      {mod, beam} ->
-        {mod, beam, beam_path(file)}
+      {mod, beam, beam_path} ->
+        {mod, beam, beam_path}
 
       nil ->
         source = Path.join(@fixture_dir, file)
 
         [{mod, beam}] = Code.compile_file(source, build_dir())
-        :persistent_term.put({__MODULE__, :fixture, ref}, {mod, beam})
-        {mod, beam, beam_path(file)}
+
+        # The code server resolves a module's object file as
+        # <code-path dir>/<Module>.beam, so every version of a module gets
+        # its own build dir named by the module atom.
+        beam_path = Path.join([build_dir(), ref, Atom.to_string(mod) <> ".beam"])
+        File.mkdir_p!(Path.dirname(beam_path))
+        File.write!(beam_path, beam)
+
+        :persistent_term.put({__MODULE__, :fixture, ref}, {mod, beam, beam_path})
+        {mod, beam, beam_path}
     end
   end
-
-  defp beam_path(file), do: Path.join(build_dir(), Path.basename(file, ".exs") <> ".beam")
 
   defp build_dir do
     dir = Path.join(System.tmp_dir!(), "ash_promotion_beams")
