@@ -43,8 +43,8 @@ defmodule AshPromotion.Sweeps.Reading do
            Ash.update(slot, %{reading: reading}, action: :record_reading, authorize?: false) do
       Telemetry.reading_computed(slot, reading)
 
-      with {slot, guard} <- act_on_guard(slot, rows),
-           {_slot, reopen} <- reopen_on_drift(slot, reading) do
+      with {:ok, slot, guard} <- act_on_guard(slot, rows),
+           {slot, reopen} <- reopen_on_drift(slot, reading) do
         {:ok, %{reading: reading, guard: guard, reopen: reopen}}
       end
     end
@@ -58,13 +58,15 @@ defmodule AshPromotion.Sweeps.Reading do
     |> Enum.map(&{&1.key, run(&1)})
   end
 
+  # One guard outcome: {:ok, slot, :none | :within | :demoted | :flagged}, or
+  # {:error, reason} when the demote or the flag write is refused.
   defp act_on_guard(slot, rows) do
     cond do
       no_guard?(slot) ->
-        {slot, :none}
+        {:ok, slot, :none}
 
       not breached?(slot.guard, rows) ->
-        {slot, :within}
+        {:ok, slot, :within}
 
       is_nil(slot.retired_candidate_id) ->
         flag(slot)
@@ -87,7 +89,7 @@ defmodule AshPromotion.Sweeps.Reading do
   defp demote(slot) do
     case Ash.update(slot, %{}, action: :demote_by_guard, authorize?: false) do
       {:ok, demoted} ->
-        {demoted, :demoted}
+        {:ok, demoted, :demoted}
 
       {:error, error} ->
         {:error, reason(error)}
@@ -99,7 +101,7 @@ defmodule AshPromotion.Sweeps.Reading do
 
     case Ash.update(slot, %{reading: flagged}, action: :record_reading, authorize?: false) do
       {:ok, slot} ->
-        {slot, :flagged}
+        {:ok, slot, :flagged}
 
       {:error, error} ->
         {:error, reason(error)}

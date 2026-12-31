@@ -65,7 +65,9 @@ defmodule AshPromotion.SweepsTest do
     assert demoted.epoch == 3
     assert demoted.current_candidate_id == first.id
     assert demoted.retired_candidate_id == second.id
-    assert demoted.reading == %{"demoted_by" => "guard"}
+    assert demoted.reading["demoted_by"] == "guard"
+    assert demoted.reading["asks"] == 2
+    assert demoted.reading["unknown_share"] == 1.0
     assert candidate_row(first.id).status == :active
     assert candidate_row(second.id).status == :retired
   end
@@ -75,10 +77,10 @@ defmodule AshPromotion.SweepsTest do
     {slot, first} = promote_current(slot, guard: @guard)
     {slot, _second} = promote_current(slot, guard: @guard)
 
-    assert {:ok, _} = Acts.purge(slot)
+    assert {:ok, slot} = Acts.purge(slot)
 
-    seam_row(slot_row(slot.id), first, 1, unknown(), 100)
-    seam_row(slot_row(slot.id), first, 2, unknown(), 100)
+    seam_row(slot, first, 1, unknown(), 100)
+    seam_row(slot, first, 2, unknown(), 100)
 
     assert {:ok, %{guard: :flagged}} = Reading.run(slot)
 
@@ -104,8 +106,8 @@ defmodule AshPromotion.SweepsTest do
 
   test "the purge sweep's refusal is telemetry, not an error" do
     slot = Acts.open_slot!(slot_key())
-    {slot, _first} = promote_current(slot)
-    {slot, retired} = promote_current(slot)
+    {slot, first} = promote_current(slot)
+    {slot, _second} = promote_current(slot)
 
     handler_id = "purge-refused-test-#{System.unique_integer([:positive])}"
 
@@ -120,7 +122,7 @@ defmodule AshPromotion.SweepsTest do
     on_exit(fn -> :telemetry.detach(handler_id) end)
 
     # An evaluation parked inside evaluate/3: the sweep must not raise.
-    AshPromotion.Counters.enter(retired.id)
+    AshPromotion.Counters.enter(first.id)
 
     key = slot.key
 
@@ -130,14 +132,14 @@ defmodule AshPromotion.SweepsTest do
                      %{slot_key: ^key, references: 1}}
 
     fresh = slot_row(slot.id)
-    assert fresh.retired_candidate_id == retired.id
-    assert candidate_row(retired.id).status == :retired
+    assert fresh.retired_candidate_id == first.id
+    assert candidate_row(first.id).status == :retired
 
-    AshPromotion.Counters.leave(retired.id)
+    AshPromotion.Counters.leave(first.id)
 
     assert {:ok, {:purged, purged}} = Purge.run(slot)
     assert purged.retired_candidate_id == nil
-    assert candidate_row(retired.id).status == :released
+    assert candidate_row(first.id).status == :released
 
     assert {:ok, :nothing_retired} = Purge.run(purged)
   end
