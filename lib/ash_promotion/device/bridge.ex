@@ -42,9 +42,6 @@ defmodule AshPromotion.Device.Bridge do
 
   alias AshPromotion.Counters
 
-  @recv_timeout 10_000
-  @connect_timeout 5_000
-
   defstruct [:socket, :host, :port, :generation, :epoch, :tick, :next_id]
 
   @impl AshPromotion.Device
