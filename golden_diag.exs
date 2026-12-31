@@ -9,40 +9,48 @@ image = %Wire{
 }
 
 {:ok, bytes} = Wire.encode_image(image)
-<<_magic::binary-size(4), _v::8, nf::8, nr::16, ns::16, no::8, _d::8, _z::16, rest::binary>> = bytes
+IO.inspect(Wire.decode_image(bytes), label: "real decode")
 
-{:ok, fields, r1} =
-  decode_fields(rest, nf, 0, [])
+Diag.run(bytes)
 
-IO.inspect(fields, label: "fields")
-{:ok, syms, r2} = decode_entries(r1, ns, [])
-{:ok, outs, r3} = decode_entries(r2, no, [])
-IO.inspect(outs, label: "outcomes")
-IO.inspect(byte_size(r3), label: "rows bytes")
+defmodule Diag do
+  def run(bytes) do
+    <<_magic::binary-size(4), _v::8, nf::8, nr::16, ns::16, no::8, _d::8, _z::16, rest::binary>> = bytes
+    {:ok, fields, r1} = fields(rest, nf, 0, [])
+    IO.inspect(fields, label: "fields")
+    {:ok, syms, r2} = entries(r1, ns, [])
+    {:ok, outs, r3} = entries(r2, no, [])
+    IO.inspect(outs, label: "outcomes")
+    IO.puts("rows bytes: #{byte_size(r3)}")
 
-case decode_rows(r3, nr, nf, no, []) do
-  {:ok, rows, trailing} -> IO.inspect(rows, label: "rows"); IO.inspect(byte_size(trailing), label: "trailing")
-  other -> IO.inspect(other, label: "rows FAILED")
-end
+    case rows(r3, nr, nf, no, []) do
+      {:ok, rows, trailing} ->
+        IO.inspect(rows, label: "rows")
+        IO.puts("trailing: #{byte_size(trailing)}")
 
-defp decode_fields(binary, n, next_index, acc)
-defp decode_fields(binary, 0, _next_index, acc), do: {:ok, Enum.reverse(acc), binary}
+      other ->
+        IO.inspect(other, label: "rows FAILED")
+    end
+  end
 
-defp decode_fields(<<entry::binary-size(16), rest::binary>>, n, next_index, acc) do
-  <<name_len::8, name::binary-size(name_len), width::16, kind::8, valid_index::16, _pad::binary>> = entry
-  decode_fields(rest, n - 1, next_index + 1, [%{index: next_index, name: name, width: width, kind: kind, valid_index: valid_index} | acc])
-end
+  defp fields(binary, 0, _i, acc), do: {:ok, Enum.reverse(acc), binary}
 
-defp decode_entries(binary, 0, acc), do: {:ok, Enum.reverse(acc), binary}
+  defp fields(<<entry::binary-size(16), rest::binary>>, n, i, acc) do
+    <<nl::8, name::binary-size(nl), w::16, k::8, vi::16, _pad::binary>> = entry
+    fields(rest, n - 1, i + 1, [%{index: i, name: name, width: w, kind: k, valid_index: vi} | acc])
+  end
 
-defp decode_entries(<<entry::binary-size(16), rest::binary>>, n, acc) do
-  <<len::8, string::binary-size(len), _pad::binary>> = entry
-  decode_entries(rest, n - 1, [string | acc])
-end
+  defp entries(binary, 0, acc), do: {:ok, Enum.reverse(acc), binary}
 
-defp decode_rows(binary, 0, _nf, _no, acc), do: {:ok, Enum.reverse(acc), binary}
+  defp entries(<<entry::binary-size(16), rest::binary>>, n, acc) do
+    <<len::8, s::binary-size(len), _pad::binary>> = entry
+    entries(rest, n - 1, [s | acc])
+  end
 
-defp decode_rows(<<priority::16, outcome::8, n::8, comparators::binary-size(n * 12), rest::binary>>, n_rows, nf, no, acc) do
-  IO.puts("row: prio=#{priority} out=#{outcome} n=#{n} comps=#{byte_size(comparators)} rest=#{byte_size(rest)}")
-  decode_rows(rest, n_rows - 1, nf, no, [%{priority: priority, outcome: outcome} | acc])
+  defp rows(binary, 0, _nf, _no, acc), do: {:ok, Enum.reverse(acc), binary}
+
+  defp rows(<<p::16, o::8, n::8, comps::binary-size(n * 12), rest::binary>>, n_rows, nf, no, acc) do
+    IO.puts("row: prio=#{p} out=#{o} n=#{n} comps=#{byte_size(comps)} rest=#{byte_size(rest)}")
+    rows(rest, n_rows - 1, nf, no, [%{priority: p, outcome: o} | acc])
+  end
 end
