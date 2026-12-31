@@ -58,6 +58,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
           candidate = candidate(image, codes)
           assert {:ok, prepared} = Fpga.prepare(candidate, %{})
           assert Image.sha256(image) == candidate.artifact["content_hash"]
+          {:ok, _} = Device.load(prepared.bank, prepared.image)
 
           packet = packet(payload)
           device = Fpga.evaluate(prepared, packet, %{decoder_opts: candidate.decoder_opts})
