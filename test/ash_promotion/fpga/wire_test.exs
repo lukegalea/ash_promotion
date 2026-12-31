@@ -131,8 +131,8 @@ defmodule AshPromotion.Fpga.WireTest do
       assert {:error, {:unknown_symbol, "bogus", "state"}} =
                Wire.encode_packet(@image, %{"state" => "bogus"})
 
-      assert {:error, {:value_out_of_range, "amount", 1 <<< 31}} =
-               Wire.encode_packet(@image, %{"amount" => 1 <<< 31})
+      assert {:error, {:value_out_of_range, "amount", @int32_max_plus_one}} =
+               Wire.encode_packet(@image, %{"amount" => @int32_max_plus_one})
 
       assert {:error, {:bad_value_type, "flag", 5}} = Wire.encode_packet(@image, %{"flag" => 5})
     end
