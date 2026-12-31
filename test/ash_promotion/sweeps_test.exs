@@ -75,7 +75,7 @@ defmodule AshPromotion.SweepsTest do
   test "after the purge the same breach only flags the reading" do
     slot = Acts.open_slot!(slot_key())
     {slot, first} = promote_current(slot, guard: @guard)
-    {slot, _second} = promote_current(slot, guard: @guard)
+    {slot, second} = promote_current(slot, guard: @guard)
 
     assert {:ok, slot} = Acts.purge(slot)
 
@@ -87,7 +87,7 @@ defmodule AshPromotion.SweepsTest do
     flagged = slot_row(slot.id)
     assert flagged.reading["guard_breached"] == true
     assert flagged.epoch == 2
-    assert flagged.current_candidate_id == first.id
+    assert flagged.current_candidate_id == second.id
   end
 
   test "a guard window within the threshold demotes nothing" do
