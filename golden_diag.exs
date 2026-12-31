@@ -1,18 +1,3 @@
-alias AshPromotion.Fpga.Wire
-
-image = %Wire{
-  fields: [%{index: 0, name: "flag", width: 1, kind: 1, valid_index: 0}],
-  symbols: [],
-  outcomes: ["routine", "review"],
-  rows: [%{priority: 0, outcome: 1, comparators: [{0, 0, 1}]}],
-  default_outcome: 0
-}
-
-{:ok, bytes} = Wire.encode_image(image)
-IO.inspect(Wire.decode_image(bytes), label: "real decode")
-
-Diag.run(bytes)
-
 defmodule Diag do
   def run(bytes) do
     <<_magic::binary-size(4), _v::8, nf::8, nr::16, ns::16, no::8, _d::8, _z::16, rest::binary>> = bytes
@@ -53,4 +38,30 @@ defmodule Diag do
     IO.puts("row: prio=#{p} out=#{o} n=#{n} comps=#{byte_size(comps)} rest=#{byte_size(rest)}")
     rows(rest, n_rows - 1, nf, no, [%{priority: p, outcome: o} | acc])
   end
-end
+alias AshPromotion.Fpga.Wire
+
+image = %Wire{
+  fields: [%{index: 0, name: "flag", width: 1, kind: 1, valid_index: 0}],
+  symbols: [],
+  outcomes: ["routine", "review"],
+  rows: [%{priority: 0, outcome: 1, comparators: [{0, 0, 1}]}],
+  default_outcome: 0
+}
+
+{:ok, bytes} = Wire.encode_image(image)
+IO.inspect(Wire.decode_image(bytes), label: "real decode")
+
+alias AshPromotion.Fpga.Wire
+
+image = %Wire{
+  fields: [%{index: 0, name: "flag", width: 1, kind: 1, valid_index: 0}],
+  symbols: [],
+  outcomes: ["routine", "review"],
+  rows: [%{priority: 0, outcome: 1, comparators: [{0, 0, 1}]}],
+  default_outcome: 0
+}
+
+{:ok, bytes} = Wire.encode_image(image)
+IO.inspect(Wire.decode_image(bytes), label: "real decode")
+
+Diag.run(bytes)
