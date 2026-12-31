@@ -97,7 +97,7 @@ defmodule AshPromotion.Fpga.Image do
   defp lower_bundle(bundle, opts) do
     schema = Map.new(bundle.fact_schema.facts, fn %Fact{name: name} = fact -> {name, fact} end)
 
-         :ok <- check_combining(bundle),
+    with :ok <- check_combining(bundle),
          {:ok, fields} <- lower_fields(schema),
          {:ok, symbols} <- lower_symbols(schema),
          {:ok, outcomes, codes} <- lower_outcomes(bundle, opts),
