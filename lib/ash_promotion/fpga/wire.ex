@@ -228,8 +228,8 @@ defmodule AshPromotion.Fpga.Wire do
   @spec encode_packet(t(), map()) :: {:ok, [non_neg_integer()]} | {:error, term()}
   def encode_packet(%__MODULE__{} = image, payload) when is_map(payload) do
     with :ok <- packet_fits_validity_word(image),
-         :ok <- check_payload_keys(image, payload) do
-      {:ok, {valid_bits, value_bits}} <- pack_fields(image, normalize_payload(payload)) do
+         :ok <- check_payload_keys(image, payload),
+         {:ok, {valid_bits, value_bits}} <- pack_fields(image, normalize_payload(payload)) do
       {:ok, [valid_bits | to_words(value_bits, ceil(total_bits(image) / 32))]}
     end
   end
