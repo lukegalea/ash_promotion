@@ -259,6 +259,14 @@ defmodule AshPromotion.SweepsTest do
     verified
   end
 
+  defp promote_current(slot, opts \\ []) do
+    candidate = verified_candidate(slot, opts)
+    {:ok, shadowed} = Acts.build_shadow(slot, candidate)
+    pass_shadow_run(candidate)
+    {:ok, promoted} = Acts.promote(shadowed, candidate, Keyword.take(opts, [:guard]))
+    {promoted, candidate}
+  end
+
   # The run SetShadow opened for this candidate, completed with the digest
   # recomputed over the journal range it declares.
   defp pass_shadow_run(candidate) do
