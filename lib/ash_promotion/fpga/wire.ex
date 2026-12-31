@@ -217,7 +217,7 @@ defmodule AshPromotion.Fpga.Wire do
        }}
     else
       {:error, _} = error -> error
-      _mismatch -> {:error, {:bad_image, :malformed}}
+      _mismatch -> {:error, {:bad_image, {:step_mismatch, :diagnostic}}}
     end
   end
 

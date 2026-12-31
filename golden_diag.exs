@@ -9,10 +9,4 @@ image = %Wire{
 }
 
 {:ok, bytes} = Wire.encode_image(image)
-IO.puts("size=#{byte_size(bytes)}")
-IO.puts(Base.encode16(bytes, case: :lower))
-{:error, {:bad_image, :malformed}} = Wire.decode_image(bytes)
-
-# step through manually
-<<magic::binary-size(4), ver::8, nf::8, nr::16, ns::16, no::8, defo::8, z::16, rest::binary>> = bytes
-IO.puts("magic=#{magic} ver=#{ver} nf=#{nf} nr=#{nr} ns=#{ns} no=#{no} def=#{defo} z=#{z} rest=#{byte_size(rest)}")
+IO.inspect(Wire.decode_image(bytes), label: "decode")
