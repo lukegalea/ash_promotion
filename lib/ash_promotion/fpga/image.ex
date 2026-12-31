@@ -239,34 +239,44 @@ defmodule AshPromotion.Fpga.Image do
   end
 
   defp assign_outcomes(needed, outcome_codes) when is_map(outcome_codes) do
-    names = Enum.map(needed, &Atom.to_string/1)
+    needed
+    |> Enum.map(&Atom.to_string/1)
+    |> collect_codes(outcome_codes)
+    |> dense_or_error()
+  end
 
-    names
-    |> Enum.reduce_while({:ok, %{}}, fn name, {:ok, acc} ->
-      code = outcome_codes[name] || outcome_codes[safe_atom(name)]
-
-      if is_integer(code) and code >= 0 do
-        {:cont, {:ok, Map.put(acc, name, code)}}
-      else
-        {:halt, {:error, {:bad_outcome_codes, {:missing_code, name}}}}
+  defp collect_codes(names, outcome_codes) do
+    Enum.reduce_while(names, {:ok, %{}}, fn name, {:ok, acc} ->
+      case code_for(name, outcome_codes) do
+        {:ok, code} -> {:cont, {:ok, Map.put(acc, name, code)}}
+        {:error, _} = error -> {:halt, error}
       end
     end)
-    |> case do
-      {:ok, mapping} ->
-        values = Map.values(mapping)
+  end
 
-        if Enum.sort(values) == Enum.to_list(0..(length(values) - 1)) do
-          by_code = Map.new(mapping, fn {name, code} -> {code, name} end)
-          outcomes = Enum.map(Enum.sort(Map.keys(by_code)), &Map.fetch!(by_code, &1))
-          {:ok, outcomes, mapping}
-        else
-          {:error, {:bad_outcome_codes, :not_dense}}
-        end
+  defp code_for(name, outcome_codes) do
+    code = outcome_codes[name] || outcome_codes[safe_atom(name)]
 
-      {:error, _} = error ->
-        error
+    if is_integer(code) and code >= 0 do
+      {:ok, code}
+    else
+      {:error, {:bad_outcome_codes, {:missing_code, name}}}
     end
   end
+
+  defp dense_or_error({:ok, mapping}) do
+    values = Map.values(mapping)
+
+    if Enum.sort(values) == Enum.to_list(0..(length(values) - 1)) do
+      by_code = Map.new(mapping, fn {name, code} -> {code, name} end)
+      outcomes = Enum.map(Enum.sort(Map.keys(by_code)), &Map.fetch!(by_code, &1))
+      {:ok, outcomes, mapping}
+    else
+      {:error, {:bad_outcome_codes, :not_dense}}
+    end
+  end
+
+  defp dense_or_error({:error, _} = error), do: error
 
   defp assign_outcomes(_needed, _other), do: {:error, {:bad_outcome_codes, :not_a_map}}
 
