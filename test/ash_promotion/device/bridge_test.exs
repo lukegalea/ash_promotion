@@ -158,6 +158,7 @@ defmodule AshPromotion.DeviceBridgeTest do
     assert {:ok, _handle} = Device.open()
     assert Device.capabilities() == Bridge.capabilities()
 
+    [v | _] = vectors()
     status = v["status"]
     value = v["value"]
 
