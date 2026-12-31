@@ -39,6 +39,7 @@ if Code.ensure_loaded?(Mix.Project) do
         |> Enum.map(&Jason.encode!/1)
         |> Enum.join("\n")
 
+      File.mkdir_p!(Path.dirname(@path))
       File.write!(@path, json <> "\n")
       Mix.shell().info("wrote #{@path} (#{cases |> List.flatten() |> length()} vectors)")
     end
