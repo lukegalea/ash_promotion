@@ -63,7 +63,10 @@ defmodule AshPromotion.Device.Bridge do
     with :ok <- bank_ok(bank),
          :ok <- in_flight_ok(bank),
          :ok <-
-           GenServer.call(handle, {:device, "load", %{"bank" => bank, "image" => Base.encode64(image)}}) do
+           GenServer.call(
+             handle,
+             {:device, "load", %{"bank" => bank, "image" => Base.encode64(image)}}
+           ) do
       {:ok, handle}
     end
   end
@@ -274,6 +277,7 @@ defmodule AshPromotion.Device.Bridge do
     end
 
     defp close(%{socket: nil}), do: :ok
+
     defp close(%{socket: socket}) do
       :gen_tcp.close(socket)
     end
