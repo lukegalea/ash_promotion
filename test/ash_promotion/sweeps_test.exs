@@ -197,6 +197,8 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 1, answered("routine"), 100)
     seam_row(slot, candidate, 2, answered("routine"), 100)
 
+    results = Trim.run_all()
+
     key = slot.key
 
     assert [{^key, {:trimmed, 1}}] =
