@@ -83,10 +83,11 @@ defmodule AshPromotion.ReopenTest do
     assert :ok = Reopen.record_drift(slot)
 
     ref = current.proposal["id"]
+    key = slot.key
 
     assert [
              {^ref, :incomplete, "reopened:drift",
-              %{"slot" => slot.key, "epoch" => 1, "drift" => 0.75}}
+              %{"slot" => ^key, "epoch" => 1, "drift" => 0.75}}
            ] = Proposals.log()
   end
 

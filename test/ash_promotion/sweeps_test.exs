@@ -197,9 +197,11 @@ defmodule AshPromotion.SweepsTest do
     seam_row(slot, candidate, 1, answered("routine"), 100)
     seam_row(slot, candidate, 2, answered("routine"), 100)
 
-    results = Trim.run_all()
+    key = slot.key
 
-    assert [{slot.key, {:trimmed, 1}}] = Enum.filter(results, fn {key, _} -> key == slot.key end)
+    assert [{^key, {:trimmed, 1}}] =
+             Enum.filter(results, fn {swept_key, _} -> swept_key == slot.key end)
+
     assert remaining_seqs(slot) == [2]
   end
 
