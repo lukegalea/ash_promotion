@@ -36,7 +36,7 @@ defmodule AshPromotion.Validations.GatePassed do
       candidate_id == ^candidate_id_value and candidate_hash == ^candidate_hash and
         contract_digest == ^contract_digest and complete == true
     )
-    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.sort(started_at: :desc)
     |> Ash.Query.limit(1)
     |> Ash.read_one(authorize?: false)
     |> case do

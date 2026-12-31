@@ -86,7 +86,7 @@ defmodule AshPromotion.Pointer do
       shadow_decoder_opts: decoder_opts(shadow),
       live_shadow?: live_shadow(shadow),
       journal: slot.journal,
-      residual_route: slot.residual_route
+      residual_route: normalize_route(slot.residual_route)
     }
 
     case current do
@@ -116,6 +116,20 @@ defmodule AshPromotion.Pointer do
       _ -> drop(slot.key)
     end
   end
+
+  # jsonb round-trips atoms to strings: the residual route's `kind` speaks the
+  # fixed vocabulary, so map it back (never a new atom).
+  defp normalize_route(route) when is_map(route) do
+    kind = Map.get(route, "kind")
+    if is_atom(kind) do
+      route
+    else
+      atom = String.to_existing_atom(kind)
+      Map.put(route, "kind", atom)
+    end
+  end
+
+  defp normalize_route(route), do: route
 
   # The current candidate, prepared and resolved, or %{error: reason} — a slot
   # whose current candidate no longer prepares cannot serve.

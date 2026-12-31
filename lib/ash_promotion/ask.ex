@@ -143,10 +143,18 @@ defmodule AshPromotion.Ask do
 
       case Ash.create(row, attrs, authorize?: false) do
         {:ok, seam_row} ->
-          maybe_shadow(pointer, seam_row, packet, force_shadow?)
+          maybe_shadow(pointer, seam_row, packet, result, force_shadow?)
 
         {:error, reason} ->
           Logger.warning("ash_promotion: seam row refused: #{inspect(reason)}")
+
+          :telemetry.execute([:ash_promotion, :ask, :exception], %{}, %{
+            slot_key: pointer.slot_key,
+            request_id: packet.request_id,
+            stage: :journal,
+            reason: inspect(reason)
+          })
+
           :ok
       end
     else
@@ -156,7 +164,7 @@ defmodule AshPromotion.Ask do
 
   # I8: the shadow evaluates the same packet AFTER the caller's answer exists,
   # never serves, and writes only to the row's shadow lane.
-  defp maybe_shadow(pointer, seam_row, packet, force_shadow?) do
+  defp maybe_shadow(pointer, seam_row, packet, result, force_shadow?) do
     if shadow_lane?(pointer, force_shadow?) do
       diff = run_shadow(pointer, seam_row, packet)
       Telemetry.shadow_diff(pointer, packet.request_id, diff["diff"] == true)
@@ -204,7 +212,7 @@ defmodule AshPromotion.Ask do
     pointer.decoder &&
       function_exported?(pointer.decoder, :agree?, 3) &&
       pointer.decoder.agree?(
-        served_value(pointer, packet),
+        caller_decoder_value(result),
         shadow_value(shadow_outcome),
         %{shadow: true}
       )
@@ -229,12 +237,13 @@ defmodule AshPromotion.Ask do
   # The current candidate's value for the agree? comparison, re-read from the
   # decoder with the same packet: an agree? that needs the current answer gets
   # the real one, never the caller's wrapped result.
-  defp served_value(pointer, packet) do
-    case pointer.decoder.evaluate(pointer.prepared, packet, %{shadow: false}) do
-      {:ok, value} -> value
-      _ -> nil
-    end
-  end
+  # What the current decoder itself answered: the caller's value when it
+  # settled the ask; :unknown when the residual route answered instead. The
+  # shadow compares against the decoder's answer, never the residual's.
+  defp caller_decoder_value(%AshPromotion.Result{status: :answered, residual: nil, value: value}),
+    do: value
+
+  defp caller_decoder_value(%AshPromotion.Result{}), do: :unknown
 
   defp shadow_value({:ok, value}), do: value
   defp shadow_value(_), do: nil

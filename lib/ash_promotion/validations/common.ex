@@ -20,9 +20,17 @@ defmodule AshPromotion.Validations.Common do
     end
   end
 
+  defp proposal_module do
+    case AshPromotion.Info.proposal() do
+      {:ok, module} -> {:ok, module}
+      {:ok, module, _opts} -> {:ok, module}
+      :error -> :error
+    end
+  end
+
   @spec check(Ash.Resource.record()) :: {:ok, atom(), String.t() | nil} | {:error, term()}
   def check(candidate) do
-    case AshPromotion.Info.proposal() do
+    case proposal_module() do
       {:ok, proposals} ->
         case proposals.check(candidate.proposal, %{candidate: candidate}) do
           {:ok, check, code} -> {:ok, check, code}
@@ -38,7 +46,7 @@ defmodule AshPromotion.Validations.Common do
 
   @spec disposition(Ash.Resource.record()) :: {:ok, atom()} | {:error, term()}
   def disposition(candidate) do
-    case AshPromotion.Info.proposal() do
+    case proposal_module() do
       {:ok, proposals} ->
         case proposals.disposition(candidate.proposal, %{candidate: candidate}) do
           {:ok, disposition} -> {:ok, disposition}
