@@ -43,7 +43,11 @@ defmodule AshPromotion.MixProject do
       # (W2): a parent may not narrow a child's :only, so each arrives with
       # the constraint its dependency declares.
       {:ash_rules, github: "lukegalea/ash_rules", optional: true},
-      {:ash_postgres, "~> 2.16", only: :test},
+      # W2 adapters' integrations. ash_events_projections and ash_judgments
+      # declare ash_postgres unrestricted, so this package may not narrow it.
+      {:ash_events_projections, github: "lukegalea/ash_events_projections", optional: true},
+      {:ash_judgments, github: "lukegalea/ash_judgments", optional: true},
+      {:ash_postgres, "~> 2.16"},
       {:oban, "~> 2.24"},
       {:stream_data, "~> 1.1"},
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
