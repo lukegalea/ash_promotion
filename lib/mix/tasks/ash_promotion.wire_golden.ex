@@ -84,7 +84,7 @@ if Code.ensure_loaded?(Mix.Project) do
           [%field("amount", 32, 0)],
           [],
           ["routine", "review"],
-          [%row(0, 1, [{0, 0, neg32(-3)})]],
+          [%row(0, 1, [{0, 0, neg32(-3)}])],
           0
         )
 
