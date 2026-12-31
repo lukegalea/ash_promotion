@@ -271,9 +271,15 @@ defmodule AshPromotion.Fpga.Wire do
           end
         end)
 
+      first_match =
+        Enum.find_value(Enum.zip(rows, row_statuses), fn
+          {row, :match} -> row
+          _other -> nil
+        end)
+
       cond do
-        {row, _} = Enum.find(Enum.zip(rows, row_statuses), fn {_row, s} -> s == :match end) ->
-          {:ok, 0, row.outcome}
+        first_match != nil ->
+          {:ok, 0, first_match.outcome}
 
         Enum.any?(row_statuses, &(&1 == :maybe)) ->
           {:ok, 1, 0}

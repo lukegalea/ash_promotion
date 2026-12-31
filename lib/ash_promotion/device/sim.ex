@@ -40,12 +40,7 @@ defmodule AshPromotion.Device.Sim do
       dropped: 0
     }
 
-    GenServer.start_link(__MODULE__, state)
-  end
-
-  @impl GenServer
-  def init(state) do
-    {:ok, %{state | pid: self()}}
+    GenServer.start_link(Engine, state)
   end
 
   @impl AshPromotion.Device
@@ -96,7 +91,18 @@ defmodule AshPromotion.Device.Sim do
 
   # --- GenServer -------------------------------------------------------------
 
-  def handle_call({:load, bank, image}, _from, state) do
+  defmodule Engine do
+    @moduledoc false
+
+    use GenServer
+
+    alias AshPromotion.Fpga.Wire
+
+    @impl GenServer
+    def init(state), do: {:ok, %{state | pid: self()}}
+
+    @impl GenServer
+    def handle_call({:load, bank, image}, _from, state) do
     cond do
       bad_bank?(state, bank) ->
         {:reply, {:error, :bad_bank}, state}
@@ -190,4 +196,6 @@ defmodule AshPromotion.Device.Sim do
 
   defp bump_in_flight(state, bank, delta),
     do: %{state | in_flight: Map.update!(state.in_flight, bank, fn n -> max(0, n + delta) end)}
+end
+  end
 end
