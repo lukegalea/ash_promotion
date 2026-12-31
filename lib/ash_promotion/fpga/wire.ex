@@ -252,7 +252,8 @@ defmodule AshPromotion.Fpga.Wire do
       {:ok, bits} ->
         {:cont,
          {:ok,
-          {valid ||| 1 <<< field.valid_index, values + (bits <<< Map.fetch!(offsets, field.index))}}}
+          {valid ||| 1 <<< field.valid_index,
+           values + (bits <<< Map.fetch!(offsets, field.index))}}}
 
       {:error, _} = error ->
         {:halt, error}
