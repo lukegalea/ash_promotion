@@ -484,12 +484,16 @@ defmodule AshPromotion.Fpga.Wire do
   defp decode_entries(binary, n), do: decode_entries(binary, n, [])
 
   defp decode_entries(<<entry::binary-size(16), rest::binary>>, n, acc) do
+    IO.puts("entries: n=#{n} entry=#{byte_size(entry)} rest=#{byte_size(rest)}")
+
     case entry do
       <<len::8, string::binary-size(len), _pad::binary>> when len <= @entry_max_string ->
+        IO.puts("entries ok len=#{len}")
         decode_entries(rest, n - 1, [string | acc])
 
-      _bad ->
-        {:error, {:bad_image, :malformed}}
+      other ->
+        IO.inspect(other, label: "entries BAD inner")
+        {:error, {:bad_image, :entries_inner_bad}}
     end
   end
 
