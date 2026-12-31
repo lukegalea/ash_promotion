@@ -142,6 +142,12 @@ defmodule Promotion.Test.Peers do
 
   defp beam_path(file), do: Path.join(build_dir(), Path.basename(file, ".exs") <> ".beam")
 
+  defp build_dir do
+    dir = Path.join(System.tmp_dir!(), "ash_promotion_beams")
+    File.mkdir_p!(dir)
+    dir
+  end
+
   defp ensure_distribution do
     if not Node.alive?() do
       if System.find_executable("epmd"), do: :os.cmd(~c"epmd -daemon")
