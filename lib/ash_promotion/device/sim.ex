@@ -196,6 +196,5 @@ defmodule AshPromotion.Device.Sim do
 
   defp bump_in_flight(state, bank, delta),
     do: %{state | in_flight: Map.update!(state.in_flight, bank, fn n -> max(0, n + delta) end)}
-end
   end
 end
