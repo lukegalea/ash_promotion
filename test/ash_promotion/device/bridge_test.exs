@@ -46,8 +46,13 @@ defmodule AshPromotion.DeviceBridgeTest do
     assert {:ok, _} = Bridge.load(ctx.handle, 0, image(v0))
     assert {:ok, _} = Bridge.load(ctx.handle, 1, image(v1))
 
-    assert {:ok, v0["status"], v0["value"], 1} = Bridge.evaluate(ctx.handle, 0, v0["words"])
-    assert {:ok, v1["status"], v1["value"], 2} = Bridge.evaluate(ctx.handle, 1, v1["words"])
+    s0 = v0["status"]
+    val0 = v0["value"]
+    s1 = v1["status"]
+    val1 = v1["value"]
+
+    assert {:ok, ^s0, ^val0, 1} = Bridge.evaluate(ctx.handle, 0, v0["words"])
+    assert {:ok, ^s1, ^val1, 2} = Bridge.evaluate(ctx.handle, 1, v1["words"])
   end
 
   test "evaluating an unloaded bank answers the refused status and counts a drop", ctx do
