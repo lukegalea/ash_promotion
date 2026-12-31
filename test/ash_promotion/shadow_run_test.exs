@@ -161,7 +161,9 @@ defmodule AshPromotion.ShadowRunTest do
   end
 
   defp seam_row(slot, candidate, seq, request, result) do
-    Ash.create!(SeamRow, %{
+    Ash.create!(
+      SeamRow,
+      %{
         slot_id: slot.id,
         epoch: 0,
         seq: seq,

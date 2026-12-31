@@ -37,7 +37,9 @@ defmodule AshPromotion.StageTest do
     assert candidate.status == :shadow
     assert AshPromotion.Stage.of(slot, candidate) == :shadow
 
-    candidate = Ash.update!(candidate, %{promoted_by_id: nil}, action: :promote, authorize?: false)
+    candidate =
+      Ash.update!(candidate, %{promoted_by_id: nil}, action: :promote, authorize?: false)
+
     assert candidate.status == :active
     assert AshPromotion.Stage.of(slot, candidate) == :active
 

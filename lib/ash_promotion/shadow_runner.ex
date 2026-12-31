@@ -283,7 +283,7 @@ defmodule AshPromotion.ShadowRunner do
           :inconclusive
 
         held_out["verdict"] in [:better, :equal] and
-            (acceptance["review_divergence"] == true or counts.diverge == 0) and
+          (acceptance["review_divergence"] == true or counts.diverge == 0) and
             counts.agree >= min_cases ->
           :pass
 
