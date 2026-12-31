@@ -36,7 +36,8 @@ defmodule AshPromotion.KindProjectionTest do
     test "a locator without a projector is refused before anything loads" do
       candidate = projection_candidate(locator: %{"family" => "usage"})
 
-      assert {:error, {:artifact_missing_locator, "projector"}} = Projection.prepare(candidate, %{})
+      assert {:error, {:artifact_missing_locator, "projector"}} =
+               Projection.prepare(candidate, %{})
     end
   end
 
@@ -178,6 +179,7 @@ defmodule AshPromotion.KindProjectionTest do
         assert Projection.prepared_digest(prepared, %{candidate: candidate}) == stub_hash()
       end
     end
+
     defp stub_hash do
       {StubProjector, binary, _path} = :code.get_object_code(StubProjector)
       Base.encode16(:crypto.hash(:md5, binary), case: :lower)
@@ -197,7 +199,6 @@ defmodule AshPromotion.KindProjectionTest do
       status: opts[:status] || :draft
     }
   end
-
 
   defp packet do
     %AshPromotion.Packet{
