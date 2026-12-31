@@ -9,13 +9,13 @@
 //
 // Protocol (one JSON object per line, both directions):
 //
-//	 -> {"id":1,"cmd":"hello"}
-//	 <- {"id":1,"ok":true,"generation":"…","epoch":0,"tick":12}
-//	 -> {"id":2,"cmd":"load","bank":0,"image":"<base64 wire-v1 bytes>"}
-//	 -> {"id":3,"cmd":"eval","bank":0,"packet":[w0,w1,…]}      <- adds "status","value"
-//	 -> {"id":4,"cmd":"activate","bank":1}                     <- adds fresh "epoch"
-//	 -> {"id":5,"cmd":"status"}                                <- adds "dropped","in_flight":[n0,n1]
-//	 -> {"id":6,"cmd":"release","bank":1}
+//	-> {"id":1,"cmd":"hello"}
+//	<- {"id":1,"ok":true,"generation":"…","epoch":0,"tick":12}
+//	-> {"id":2,"cmd":"load","bank":0,"image":"<base64 wire-v1 bytes>"}
+//	-> {"id":3,"cmd":"eval","bank":0,"packet":[w0,w1,…]}      <- adds "status","value"
+//	-> {"id":4,"cmd":"activate","bank":1}                     <- adds fresh "epoch"
+//	-> {"id":5,"cmd":"status"}                                <- adds "dropped","in_flight":[n0,n1]
+//	-> {"id":6,"cmd":"release","bank":1}
 //
 // Every response carries id, ok, generation, epoch, tick; refusals are
 // {"ok":false,"error":"<code>"} with the code strings "bad_bank",
@@ -80,9 +80,9 @@ const (
 	// HPS-side window of the lightweight bridge (Cyclone V): the CPU maps the
 	// registers at hpsBase + 4*reg.
 	hpsBase    = 0xFF200000
-	mapPage    = 4096           // armv7 kernel page size; 0xFF200000 is a multiple
-	mapBytes   = mapPage        // the map is one whole page: register 0xAF lives at byte 0x2FC
-	cmdEvalBit = 1 << 0          // CMD bit 0: evaluate / busy
+	mapPage    = 4096    // armv7 kernel page size; 0xFF200000 is a multiple
+	mapBytes   = mapPage // the map is one whole page: register 0xAF lives at byte 0x2FC
+	cmdEvalBit = 1 << 0  // CMD bit 0: evaluate / busy
 	pollTick   = 100 * time.Microsecond
 	pollLimit  = 2 * time.Second // a full-cap scan is well under 1 ms at 50 MHz
 )
@@ -362,7 +362,6 @@ type response struct {
 	Dropped    *uint32  `json:"dropped,omitempty"`
 	InFlight   []uint32 `json:"in_flight,omitempty"`
 }
-
 
 // snapshot builds the response shell every reply carries.
 func (e *engine) snapshot(id uint64) response {

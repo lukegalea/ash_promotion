@@ -14,3 +14,7 @@ erl_crash.dump
 /rtl/formal/table_engine/
 /rtl/tb/__pycache__/
 /rtl/results.xml
+
+# the bridge build artifacts (make -C bridge build)
+bridge/mister_bridge
+bridge/mister_bridge.md5
