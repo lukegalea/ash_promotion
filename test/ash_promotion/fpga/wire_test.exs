@@ -101,7 +101,7 @@ defmodule AshPromotion.Fpga.WireTest do
       # flag(bit0) | state bits 1..16 | amount bits 17..48: value words = 2.
       {:ok, words} = Wire.encode_packet(@image, %{"flag" => true, "state" => "conflict", "amount" => 1})
 
-      assert [%valid, value0, value1] = words
+      assert [valid, value0, value1] = words
       # all three fields present, bit per valid_index
       assert valid == 0b111
       # value bits: flag 1 at bit 0; state id 1 at bits 1..16; amount 1 at bit 17
