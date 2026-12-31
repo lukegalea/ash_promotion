@@ -296,13 +296,17 @@ defmodule AshPromotion.Device.Bridge do
     end
 
     defp decode_line(line, id) do
-      with {:ok, resp} <- Jason.decode(line) do
-        if resp["id"] == id do
-          {:ok, resp}
-        else
-          {:error, {:bridge_protocol, "id mismatch: #{inspect(resp["id"])} for #{id}"}}
-        end
-      end
+    case Jason.decode(line) do
+    {:ok, resp} ->
+    if resp["id"] == id do
+    {:ok, resp}
+    else
+    {:error, {:bridge_protocol, "id mismatch: #{inspect(resp["id"])} for #{id}"}}
+    end
+
+    {:error, %Jason.DecodeError{} = err} ->
+    {:error, {:bridge_protocol, Exception.message(err)}}
+    end
     end
 
     # --- replies ---------------------------------------------------------------
