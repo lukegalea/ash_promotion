@@ -123,9 +123,8 @@ defmodule AshPromotion.ShadowRunner do
         Info.seam_row()
         |> Ash.Query.new()
         |> Ash.Query.filter(
-          slot_id == ^slot_id and
-            (epoch > ^from_epoch or (epoch == ^from_epoch and seq >= ^from_seq)) and
-            (epoch < ^to_epoch or (epoch == ^to_epoch and seq <= ^to_seq))
+          slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+            seq >= ^from_seq and seq <= ^to_seq
         )
         |> Ash.Query.sort(epoch: :asc, seq: :asc)
         |> Ash.read(authorize?: false)

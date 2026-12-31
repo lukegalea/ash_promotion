@@ -30,7 +30,6 @@ defmodule AshPromotion.ShadowRun do
         action(:run_shadow)
         read_action(:read)
         queue(:ash_promotion_shadow)
-        scheduler_cron(false)
         where(expr(is_nil(gate)))
         worker_module_name(AshPromotion.ShadowRun.AshOban.Worker.RunShadow)
         scheduler_module_name(AshPromotion.ShadowRun.AshOban.Scheduler.RunShadow)
@@ -59,8 +58,6 @@ defmodule AshPromotion.ShadowRun do
         :mode,
         :run_id
       ]
-
-      change AshPromotion.Changes.StartShadowRun
     end
 
     update :run_shadow do
@@ -158,12 +155,6 @@ defmodule AshPromotion.ShadowRun do
 
     attribute :run_id, :uuid do
       public? true
-    end
-
-    attribute :started_at, :utc_datetime_usec do
-      allow_nil? false
-      public? true
-      description "Package-owned ordering key: when the run was opened (the host's timestamps are its own)."
     end
   end
 

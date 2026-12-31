@@ -77,7 +77,7 @@ defmodule AshPromotion.Validations.EvidenceFresh do
           contract_digest == ^contract_digest and complete == true
       )
     )
-    |> Ash.Query.sort(started_at: :desc)
+    |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(1)
     |> Ash.read_one(authorize?: false)
   end
@@ -111,9 +111,8 @@ defmodule AshPromotion.Validations.EvidenceFresh do
     |> Ash.Query.new()
     |> Ash.Query.filter(
       expr(
-        slot_id == ^slot_id and
-          (epoch > ^from_epoch or (epoch == ^from_epoch and seq >= ^from_seq)) and
-          (epoch < ^to_epoch or (epoch == ^to_epoch and seq <= ^to_seq))
+        slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
+          seq >= ^from_seq and seq <= ^to_seq
       )
     )
     |> Ash.read(authorize?: false)
