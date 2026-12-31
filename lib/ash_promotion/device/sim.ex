@@ -20,8 +20,6 @@ defmodule AshPromotion.Device.Sim do
 
   @behaviour AshPromotion.Device
 
-  use GenServer
-
   alias AshPromotion.Fpga.Wire
 
   defstruct [:pid, :generation, :images, :epoch, :tick, :in_flight, :dropped]
