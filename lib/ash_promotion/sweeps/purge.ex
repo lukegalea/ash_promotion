@@ -49,10 +49,8 @@ defmodule AshPromotion.Sweeps.Purge do
   end
 
   defp refusal(error) do
-    case Error.from({:error, error}) do
-      {:error, reason} -> reason
-      _ -> error
-    end
+    {:error, reason} = Error.from({:error, error})
+    reason
   end
 
   defp references({:in_flight, n}) when is_integer(n) and n >= 0, do: n

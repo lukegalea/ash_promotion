@@ -147,9 +147,7 @@ defmodule AshPromotion.Sweeps.Reading do
   defp string_keys(reading), do: Map.new(reading, fn {k, v} -> {to_string(k), v} end)
 
   defp reason(error) do
-    case AshPromotion.Error.from({:error, error}) do
-      {:error, reason} -> reason
-      _ -> error
-    end
+    {:error, reason} = AshPromotion.Error.from({:error, error})
+    reason
   end
 end
