@@ -71,6 +71,11 @@ defmodule AshPromotion.Kind.Projection do
   alias AshEvents.Projections.Promotion
   alias AshEvents.Projections.Registry
 
+  # The dependency is host-supplied and absent from this package's deps BY
+  # DESIGN; the compiler's undefined-module warnings for its calls are
+  # silenced here — the load guard at every dispatch is the real check.
+  @compile {:no_warn_undefined, Promotion}
+
   @impl true
   def kind, do: :projection
 
