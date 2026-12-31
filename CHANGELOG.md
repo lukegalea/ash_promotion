@@ -21,6 +21,20 @@ over ground literals on `missing: :false`/`:no_fact` facts — and refuses
 everything else with `{:error, {:unsupported, reason}}`; the property test
 holds Sim ≡ Direct over generated bundles with a fixed seed.
 
+The RTL in simulation (W6a): `rtl/table_engine.sv`, an Avalon-MM slave that
+transcribes wire v1's image bytes, packet words and three-valued row
+evaluation, and mirrors the double-banked `Device.Sim` behaviour (epoch,
+generation, per-bank in-flight, dropped, release refused while in flight,
+one result per command, a 64-entry completion trace). The cocotb/Verilator
+testbench replays `wire_golden.jsonl` (28 vectors, 0 mismatches) and the
+device-register scenarios; the python image builder round-trips every golden
+image byte-identically and reproduces every golden packet word before any
+vector is driven. Bounded SymbiYosys proofs ship in `rtl/formal/`
+(in-flight never underflows; a refused release never unloads a bank; the
+trace never overwrites an unread entry — mode bmc, depth 64, reported as
+`Bounded`, degraded honestly where sby is absent). `make check`, `make
+replay` and `make formal` run in the new `rtl` job of the Lean CI workflow.
+
 The `Model` decoder (`AshPromotion.Kind.Model`, optional `ash_judgments`): a
 question_version artifact whose pinned profile must report the locator's
 digest; the generated `judge_<name>` action serves asks — cache mode `:live`

@@ -10,3 +10,7 @@ erl_crash.dump
 /.expert/
 /devenv/
 .elixir_ls
+/rtl/sim_build/
+/rtl/formal/table_engine/
+/rtl/tb/__pycache__/
+/rtl/results.xml

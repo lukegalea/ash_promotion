@@ -83,6 +83,26 @@ set and the adapter serves live shadow, the same packet is evaluated on the shad
 answer is built, never served, written to the `SeamRow.shadow` lane, and emitted as
 `[:ash_promotion, :shadow, :diff]`.
 
+## RTL (W6a)
+
+`rtl/table_engine.sv` is the wire-v1 table engine in RTL: an Avalon-MM slave
+that transcribes `AshPromotion.Fpga.Wire`'s image bytes, packet words and
+three-valued row evaluation, and mirrors the double-banked device behaviour of
+`AshPromotion.Device.Sim` (epoch, generation, per-bank in-flight, dropped,
+release refused while in flight). Its register map is the interface the board
+bridge (W6b) talks; the module header is the contract. The cocotb testbench
+(`rtl/tb/tb_table_engine.py`) replays `test/support/fpga/wire_golden.jsonl` —
+the same golden file the Elixir wire tests read — and exercises the bank
+semantics; `rtl/tb/image_builder.py` is the byte-level transcription of
+`encode_image`/`encode_packet` (asserted against the golden file before any
+vector is driven). `make check` lints (Verilator + Icarus) and runs the
+testbench, `make replay` runs the golden replay alone, `make formal` runs the
+bounded SymbiYosys proofs (`rtl/formal/table_engine.sby`: in-flight never
+underflows, a refused release never unloads a bank, the completion trace
+never overwrites an unread entry) — reported as `Bounded (depth 64)`, never
+claimed as unconstrained proof, and degraded to a notice where sby is absent.
+All three run in the `rtl` job of the Lean CI workflow.
+
 ## Invariants
 
 Each is a named test in this repository; each refusal is a plain tuple, shaped after

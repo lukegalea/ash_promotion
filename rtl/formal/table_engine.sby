@@ -1,0 +1,39 @@
+# Bounded proofs for table_engine (wave W6a). Mode bmc: every assert in the
+# `FORMAL` block is checked up to `depth` — reported as `Bounded`, never as
+# an unconstrained proof. The properties:
+#
+#   a_inflight{0,1}_nonunderflow  a bank's in-flight counter never decrements
+#                                 below zero (the only decrement path is a
+#                                 scan completion, which presupposes the
+#                                 matching increment)
+#   b_release*_gates_unload       a bank's loaded image only ever goes away
+#                                 through an unrefused release — a refused
+#                                 release (in flight, or mid-load) leaves the
+#                                 bank untouched
+#   c_trace_no_unread_overwrite   the completion trace appends only while the
+#                                 ring has a free slot — it never overwrites
+#                                 an unread entry
+#
+# Depth 64 is well past a full minimal-image load (header + one field entry +
+# one outcome entry = 46 bytes), an accepted evaluate and a completion, so
+# every property group is genuinely exercised within the bound.
+#
+# The table geometry is reduced via chparam (8 rows x 2 comparators, trace 8):
+# the proved properties are counter/pointer invariants independent of
+# geometry, and the full-geometry design is covered by lint and the cocotb
+# testbench.
+
+[options]
+mode bmc
+depth 64
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal -sv table_engine.sv
+chparam -set MAX_ROWS 8 -set MAX_ROW_COMPS 2 -set TRACE_ENTRIES 8 table_engine
+prep -top table_engine
+
+[files]
+../table_engine.sv
