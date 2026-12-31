@@ -208,7 +208,7 @@ defmodule AshPromotion.Fpga.Image do
 
         needed = Enum.uniq([@not_applicable, @compliant | fired])
         outcomes_from(needed, opts)
-      end
+    end
   end
 
   defp outcomes_from(needed, opts) do
@@ -384,7 +384,13 @@ defmodule AshPromotion.Fpga.Image do
         {:error, {:unsupported, {:undeclared_predicate, rule.id, name}}}
 
       true ->
-        lower_comparator(op, Map.fetch!(field_indexes, name), Map.fetch!(schema, name), value, symbol_ids)
+        lower_comparator(
+          op,
+          Map.fetch!(field_indexes, name),
+          Map.fetch!(schema, name),
+          value,
+          symbol_ids
+        )
     end
   end
 
@@ -406,10 +412,17 @@ defmodule AshPromotion.Fpga.Image do
 
   defp literal_value(value, %Fact{name: name, type: type} = fact, symbol_ids) do
     case type do
-      :boolean -> boolean_literal(value, name)
-      :integer -> integer_literal(value, name)
-      atom_or_string when atom_or_string in [:atom, :string] -> enum_literal(value, fact, symbol_ids)
-      _other -> {:error, {:unsupported, {:field_type, name, type}}}
+      :boolean ->
+        boolean_literal(value, name)
+
+      :integer ->
+        integer_literal(value, name)
+
+      atom_or_string when atom_or_string in [:atom, :string] ->
+        enum_literal(value, fact, symbol_ids)
+
+      _other ->
+        {:error, {:unsupported, {:field_type, name, type}}}
     end
   end
 

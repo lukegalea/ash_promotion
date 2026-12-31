@@ -251,7 +251,11 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     end
 
     defp shapes_step(fields),
-      do: bind(list_of(shape_gen(fields), min_length: 1, max_length: 3), &combining_step(fields, &1))
+      do:
+        bind(
+          list_of(shape_gen(fields), min_length: 1, max_length: 3),
+          &combining_step(fields, &1)
+        )
 
     defp combining_step(fields, shapes),
       do: bind(member_of([:first_applicable, :deny_overrides]), &fired_step(fields, shapes, &1))

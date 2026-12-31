@@ -99,13 +99,14 @@ defmodule AshPromotion.Fpga.WireTest do
 
     test "packs the validity word then values little-endian, LSB-first in field order" do
       # flag(bit0) | state bits 1..16 | amount bits 17..48: value words = 2.
-      {:ok, words} = Wire.encode_packet(@image, %{"flag" => true, "state" => "conflict", "amount" => 1})
+      {:ok, words} =
+        Wire.encode_packet(@image, %{"flag" => true, "state" => "conflict", "amount" => 1})
 
       assert [valid, value0, value1] = words
       # all three fields present, bit per valid_index
       assert valid == 0b111
       # value bits: flag 1 at bit 0; state id 1 at bits 1..16; amount 1 at bit 17
-      assert value0 == 1 ||| (1 <<< 1) ||| (1 <<< 17)
+      assert value0 == 1 ||| 1 <<< 1 ||| 1 <<< 17
       assert value1 == 0
     end
 
@@ -125,8 +126,13 @@ defmodule AshPromotion.Fpga.WireTest do
 
     test "refuses unknown fields, unknown symbols and out-of-range integers" do
       assert {:error, {:unknown_field, "nope"}} = Wire.encode_packet(@image, %{"nope" => 1})
-      assert {:error, {:unknown_symbol, "bogus", "state"}} = Wire.encode_packet(@image, %{"state" => "bogus"})
-      assert {:error, {:value_out_of_range, "amount", 1 <<< 31}} = Wire.encode_packet(@image, %{"amount" => 1 <<< 31})
+
+      assert {:error, {:unknown_symbol, "bogus", "state"}} =
+               Wire.encode_packet(@image, %{"state" => "bogus"})
+
+      assert {:error, {:value_out_of_range, "amount", 1 <<< 31}} =
+               Wire.encode_packet(@image, %{"amount" => 1 <<< 31})
+
       assert {:error, {:bad_value_type, "flag", 5}} = Wire.encode_packet(@image, %{"flag" => 5})
     end
 

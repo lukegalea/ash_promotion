@@ -124,15 +124,26 @@ defmodule AshPromotion.Fpga.Wire do
     n_outcomes = length(image.outcomes)
 
     cond do
-      n_fields < 1 or n_fields > @max_fields -> {:bad_n_fields, n_fields}
-      length(image.rows) > @max_rows -> {:too_many_rows, length(image.rows)}
-      length(image.symbols) > @max_symbols -> {:too_many_symbols, length(image.symbols)}
-      n_outcomes < 1 or n_outcomes > @max_outcomes -> {:bad_n_outcomes, n_outcomes}
+      n_fields < 1 or n_fields > @max_fields ->
+        {:bad_n_fields, n_fields}
+
+      length(image.rows) > @max_rows ->
+        {:too_many_rows, length(image.rows)}
+
+      length(image.symbols) > @max_symbols ->
+        {:too_many_symbols, length(image.symbols)}
+
+      n_outcomes < 1 or n_outcomes > @max_outcomes ->
+        {:bad_n_outcomes, n_outcomes}
+
       MapSet.new(Enum.map(image.fields, & &1.index)) != MapSet.new(0..(n_fields - 1)) ->
         :field_indexes_not_dense
 
-      image.default_outcome >= n_outcomes -> :default_outcome_out_of_range
-      true -> nil
+      image.default_outcome >= n_outcomes ->
+        :default_outcome_out_of_range
+
+      true ->
+        nil
     end
   end
 
@@ -143,31 +154,31 @@ defmodule AshPromotion.Fpga.Wire do
     n_outcomes = length(image.outcomes)
 
     with :ok <- check_fields(image.fields),
-             :ok <- check_strings(image.symbols),
-             :ok <- check_strings(image.outcomes),
-             :ok <- check_rows(image.rows, n_fields, n_outcomes) do
-          header =
-            <<@magic::binary, @version::8, n_fields::8, n_rows::16, n_symbols::16, n_outcomes::8,
-              image.default_outcome::8, 0::16>>
+         :ok <- check_strings(image.symbols),
+         :ok <- check_strings(image.outcomes),
+         :ok <- check_rows(image.rows, n_fields, n_outcomes) do
+      header =
+        <<@magic::binary, @version::8, n_fields::8, n_rows::16, n_symbols::16, n_outcomes::8,
+          image.default_outcome::8, 0::16>>
 
-          fields =
-            image.fields
-            |> Enum.sort_by(& &1.index)
-            |> Enum.map(&encode_field/1)
+      fields =
+        image.fields
+        |> Enum.sort_by(& &1.index)
+        |> Enum.map(&encode_field/1)
 
-          rows =
-            image.rows
-            |> Enum.sort_by(& &1.priority)
-            |> Enum.map(&encode_row/1)
+      rows =
+        image.rows
+        |> Enum.sort_by(& &1.priority)
+        |> Enum.map(&encode_row/1)
 
-          {:ok,
-           IO.iodata_to_binary([
-             header,
-             fields,
-             Enum.map(image.symbols, &encode_entry/1),
-             Enum.map(image.outcomes, &encode_entry/1),
-             rows
-           ])}
+      {:ok,
+       IO.iodata_to_binary([
+         header,
+         fields,
+         Enum.map(image.symbols, &encode_entry/1),
+         Enum.map(image.outcomes, &encode_entry/1),
+         rows
+       ])}
     end
   end
 
@@ -233,8 +244,7 @@ defmodule AshPromotion.Fpga.Wire do
   defp place_field(image, offsets, field, value, valid, values) do
     case field_bits(image, field, value) do
       {:ok, bits} ->
-        {valid ||| 1 <<< field.valid_index,
-         values + (bits <<< Map.fetch!(offsets, field.index))}
+        {valid ||| 1 <<< field.valid_index, values + (bits <<< Map.fetch!(offsets, field.index))}
 
       {:error, _} = error ->
         throw(error)
