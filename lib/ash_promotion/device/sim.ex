@@ -38,7 +38,7 @@ defmodule AshPromotion.Device.Sim do
       dropped: 0
     }
 
-    GenServer.start_link(Engine, state)
+    GenServer.start_link(__MODULE__.Engine, state)
   end
 
   @impl AshPromotion.Device
