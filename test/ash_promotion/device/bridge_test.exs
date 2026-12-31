@@ -44,7 +44,7 @@ defmodule AshPromotion.DeviceBridgeTest do
     [v0, v1 | _] = vectors()
 
     assert {:ok, _} = Bridge.load(ctx.handle, 0, image(v0))
-    assert {:ok, ctx.handle} = Bridge.load(ctx.handle, 1, image(v1))
+    assert {:ok, _} = Bridge.load(ctx.handle, 1, image(v1))
 
     assert {:ok, v0["status"], v0["value"], 1} = Bridge.evaluate(ctx.handle, 0, v0["words"])
     assert {:ok, v1["status"], v1["value"], 2} = Bridge.evaluate(ctx.handle, 1, v1["words"])
