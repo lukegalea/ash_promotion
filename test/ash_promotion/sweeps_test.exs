@@ -286,7 +286,9 @@ defmodule AshPromotion.SweepsTest do
       errored: 0
     }
 
-    Acts.complete_shadow_run!(run, counts, :pass, digest: AshPromotion.ShadowRunner.journal_digest(rows))
+    Acts.complete_shadow_run!(run, counts, :pass,
+      digest: AshPromotion.ShadowRunner.journal_digest(rows)
+    )
   end
 
   defp journal_rows(slot_id, journal) do
@@ -306,7 +308,6 @@ defmodule AshPromotion.SweepsTest do
   defp shadow_run_for(candidate_id) do
     ShadowRun |> Ash.Query.filter(candidate_id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
-
 
   defp slot_row(slot_id) do
     Slot |> Ash.Query.filter(id: slot_id) |> Ash.read_one!(authorize?: false)
