@@ -197,7 +197,6 @@ defmodule AshPromotion.Fpga.Image do
   defp lower_outcomes(bundle, opts) do
     distinct = bundle.rules |> Enum.map(fn rule -> rule.outcome.outcome end) |> Enum.uniq()
 
-
     cond do
       not declarations_valid?(bundle) ->
         {:error, {:unsupported, {:fired_outcome, bad_fired_outcomes(bundle)}}}

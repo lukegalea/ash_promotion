@@ -121,7 +121,8 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
             combining: :first_applicable
           )
 
-        assert {:error, {:unsupported, {:fired_outcome, [{"r0", :unknown}]}}} = Image.lower(bundle)
+        assert {:error, {:unsupported, {:fired_outcome, [{"r0", :unknown}]}}} =
+                 Image.lower(bundle)
       end
 
       test "combining other than first_applicable/deny_overrides is refused" do
