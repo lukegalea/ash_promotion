@@ -169,7 +169,7 @@ defmodule AshPromotion.Fpga.Wire do
   @spec decode_image(binary()) :: {:ok, t()} | {:error, {:bad_image, term()}}
   def decode_image(binary) when is_binary(binary) do
     with <<@magic::binary, @version::8, n_fields::8, n_rows::16, n_symbols::16, n_outcomes::8,
-             default_outcome::8, 0::16, rest::binary>> <- binary,
+           default_outcome::8, 0::16, rest::binary>> <- binary,
          :ok <- check_bounds(n_fields, n_rows, n_symbols, n_outcomes, default_outcome),
          {:ok, fields, rest} <- decode_fields(rest, n_fields),
          {:ok, symbols, rest} <- decode_entries(rest, n_symbols),
@@ -262,7 +262,10 @@ defmodule AshPromotion.Fpga.Wire do
       row_statuses =
         Enum.map(rows, fn row ->
           statuses =
-            Enum.map(row.comparators, &comparator_status(image, valid_bits, value_bits, offsets, &1))
+            Enum.map(
+              row.comparators,
+              &comparator_status(image, valid_bits, value_bits, offsets, &1)
+            )
 
           cond do
             Enum.any?(statuses, &(&1 == false)) -> false
@@ -350,15 +353,26 @@ defmodule AshPromotion.Fpga.Wire do
     Enum.reduce_while(rows, :ok, fn row, :ok ->
       bad =
         cond do
-          row.outcome >= n_outcomes -> {:outcome_out_of_range, row.outcome}
-          length(row.comparators) > @max_row_comparators -> {:too_many_comparators, row.priority}
+          row.outcome >= n_outcomes ->
+            {:outcome_out_of_range, row.outcome}
+
+          length(row.comparators) > @max_row_comparators ->
+            {:too_many_comparators, row.priority}
+
           true ->
             Enum.find_value(row.comparators, fn {field_index, op, value} ->
               cond do
-                field_index >= n_fields -> {:field_out_of_range, field_index}
-                op not in [@op_eq, @op_neq] -> {:bad_op, op}
-                not is_integer(value) or value < 0 or value >= 1 <<< 32 -> {:value_out_of_range, value}
-                true -> nil
+                field_index >= n_fields ->
+                  {:field_out_of_range, field_index}
+
+                op not in [@op_eq, @op_neq] ->
+                  {:bad_op, op}
+
+                not is_integer(value) or value < 0 or value >= 1 <<< 32 ->
+                  {:value_out_of_range, value}
+
+                true ->
+                  nil
               end
             end)
         end
@@ -444,7 +458,6 @@ defmodule AshPromotion.Fpga.Wire do
 
   defp decode_field_entry(_other, _index), do: {:error, {:bad_image, :malformed}}
 
-
   defp decode_entries(binary, 0), do: {:ok, [], binary}
   defp decode_entries(binary, n), do: decode_entries(binary, n, [])
 
@@ -460,7 +473,8 @@ defmodule AshPromotion.Fpga.Wire do
 
   defp decode_entries(_rest, _n, _acc), do: {:error, {:bad_image, :malformed}}
 
-  defp decode_rows(binary, n, n_fields, n_outcomes), do: decode_rows(binary, n, n_fields, n_outcomes, [])
+  defp decode_rows(binary, n, n_fields, n_outcomes),
+    do: decode_rows(binary, n, n_fields, n_outcomes, [])
 
   defp decode_rows(rest, 0, _n_fields, _n_outcomes, acc), do: {:ok, Enum.reverse(acc), rest}
 
@@ -583,7 +597,7 @@ defmodule AshPromotion.Fpga.Wire do
 
     cond do
       valid ->
-        w = (value_bits >>> Map.fetch!(offsets, field.index)) &&& ((1 <<< field.width) - 1)
+        w = value_bits >>> Map.fetch!(offsets, field.index) &&& (1 <<< field.width) - 1
 
         if op == @op_eq, do: w == v, else: w != v
 
@@ -606,7 +620,7 @@ defmodule AshPromotion.Fpga.Wire do
   end
 
   defp to_words(value, n),
-    do: Enum.map(0..(n - 1), fn i -> (value >>> (i * 32)) &&& 0xFFFFFFFF end)
+    do: Enum.map(0..(n - 1), fn i -> value >>> (i * 32) &&& 0xFFFFFFFF end)
 
   defp from_words(words),
     do:

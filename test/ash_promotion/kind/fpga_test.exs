@@ -21,7 +21,11 @@ defmodule AshPromotion.KindFpgaTest do
   alias AshRules.Ir.Predicate
   alias AshRules.Ir.Rule
 
-  @outcome_map %{"noncompliant" => "review", "compliant" => "routine", "not_applicable" => "routine"}
+  @outcome_map %{
+    "noncompliant" => "review",
+    "compliant" => "routine",
+    "not_applicable" => "routine"
+  }
   @codes %{"noncompliant" => 2, "compliant" => 1, "not_applicable" => 0}
 
   if Code.ensure_loaded?(AshRules.Ir) do
@@ -91,7 +95,9 @@ defmodule AshPromotion.KindFpgaTest do
 
         # flag false → compliant → routine
         assert {:ok, "routine"} =
-                 Fpga.evaluate(prepared, packet(%{"flag" => false}), %{decoder_opts: candidate.decoder_opts})
+                 Fpga.evaluate(prepared, packet(%{"flag" => false}), %{
+                   decoder_opts: candidate.decoder_opts
+                 })
 
         # an unmapped slot outcome is refused, never coerced (I9's complement)
         assert {:error, {:unmapped_outcome, "noncompliant"}} =
@@ -114,7 +120,9 @@ defmodule AshPromotion.KindFpgaTest do
         assert {:ok, prepared} = Fpga.prepare(candidate, %{})
 
         assert {:error, :refused_by_device} =
-                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{decoder_opts: candidate.decoder_opts})
+                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{
+                   decoder_opts: candidate.decoder_opts
+                 })
       end
 
       test "a completion from another generation is stale, never answered" do
@@ -128,7 +136,9 @@ defmodule AshPromotion.KindFpgaTest do
         load(prepared)
 
         assert {:error, {:stale_generation, gen}} =
-                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{decoder_opts: candidate.decoder_opts})
+                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{
+                   decoder_opts: candidate.decoder_opts
+                 })
 
         assert gen == Device.status().generation
         assert gen != prepared.generation
@@ -147,10 +157,14 @@ defmodule AshPromotion.KindFpgaTest do
         load(prepared1)
 
         assert {:ok, "review"} =
-                 Fpga.evaluate(prepared1, packet(%{"flag" => true}), %{decoder_opts: candidate1.decoder_opts})
+                 Fpga.evaluate(prepared1, packet(%{"flag" => true}), %{
+                   decoder_opts: candidate1.decoder_opts
+                 })
 
         assert {:error, :refused_by_device} =
-                 Fpga.evaluate(prepared0, packet(%{"flag" => true}), %{decoder_opts: candidate0.decoder_opts})
+                 Fpga.evaluate(prepared0, packet(%{"flag" => true}), %{
+                   decoder_opts: candidate0.decoder_opts
+                 })
       end
     end
 
@@ -197,7 +211,9 @@ defmodule AshPromotion.KindFpgaTest do
 
         # the bank is released: evaluations refuse until it is loaded again
         assert {:error, :refused_by_device} =
-                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{decoder_opts: candidate.decoder_opts})
+                 Fpga.evaluate(prepared, packet(%{"flag" => true}), %{
+                   decoder_opts: candidate.decoder_opts
+                 })
       end
     end
 
@@ -219,7 +235,9 @@ defmodule AshPromotion.KindFpgaTest do
           revision: "1",
           severity: :medium,
           applicability: [],
-          failure_conditions: [%Predicate{op: :has, subject: "subject", name: "flag", value: true}],
+          failure_conditions: [
+            %Predicate{op: :has, subject: "subject", name: "flag", value: true}
+          ],
           outcome: OutcomeDeclaration.new(:noncompliant, "gap"),
           controls: [],
           evidence: []

@@ -49,7 +49,9 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
     @tag :property
     test "Sim ≡ Direct on the supported subset (fixed seed)" do
-      check_all bundle_and_packet(), [initial_seed: @seed, max_runs: @max_runs, resize: 8],
+      check_all(
+        bundle_and_packet(),
+        [initial_seed: @seed, max_runs: @max_runs, resize: 8],
         fn {bundle, payload, codes} ->
           assert {:ok, image} = Image.lower(bundle, outcome_codes: codes)
 
@@ -72,15 +74,19 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
                  "device #{inspect(device)} != direct #{inspect(direct)} " <>
                    "for payload #{inspect(payload)} (bundle hash #{bundle.content_hash})"
         end
+      )
     end
 
     @tag :property
     test "every unsupported mutant is refused, never lowered (fixed seed)" do
-      check_all mutant(), [initial_seed: @seed, max_runs: @max_runs, resize: 8],
+      check_all(
+        mutant(),
+        [initial_seed: @seed, max_runs: @max_runs, resize: 8],
         fn mutant_bundle ->
           assert {:error, {:unsupported, _reason}} = Image.lower(mutant_bundle),
                  "expected a refusal for combining #{inspect(mutant_bundle.combining)}"
         end
+      )
     end
 
     # --- deterministic refusals (exact reasons) --------------------------------
@@ -127,21 +133,30 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
       test "a float fact, an unbounded string fact and an over-long field name are refused" do
         float_bundle =
-          one_rule_bundle([lit("ratio", 1)], [lit("ratio", 1)], facts: [Fact.new("ratio", :float)])
+          one_rule_bundle([lit("ratio", 1)], [lit("ratio", 1)],
+            facts: [Fact.new("ratio", :float)]
+          )
 
-        assert {:error, {:unsupported, {:field_type, "ratio", :float}}} = Image.lower(float_bundle)
+        assert {:error, {:unsupported, {:field_type, "ratio", :float}}} =
+                 Image.lower(float_bundle)
 
         string_bundle =
-          one_rule_bundle([lit("note", "x")], [lit("note", "x")], facts: [Fact.new("note", :string)])
+          one_rule_bundle([lit("note", "x")], [lit("note", "x")],
+            facts: [Fact.new("note", :string)]
+          )
 
-        assert {:error, {:unsupported, {:field_type, "note", :string}}} = Image.lower(string_bundle)
+        assert {:error, {:unsupported, {:field_type, "note", :string}}} =
+                 Image.lower(string_bundle)
 
         long_name = "a_very_long_field_name"
 
         long_bundle =
-          one_rule_bundle([lit(long_name, 1)], [lit(long_name, 1)], facts: [Fact.new(long_name, :integer)])
+          one_rule_bundle([lit(long_name, 1)], [lit(long_name, 1)],
+            facts: [Fact.new(long_name, :integer)]
+          )
 
-        assert {:error, {:unsupported, {:field_name_too_long, ^long_name}}} = Image.lower(long_bundle)
+        assert {:error, {:unsupported, {:field_name_too_long, ^long_name}}} =
+                 Image.lower(long_bundle)
       end
 
       test "outcome codes must cover the needed outcomes and be dense" do
@@ -254,7 +269,11 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
                   rule("r#{i}", app, fails, outcome)
                 end)
 
-              needed = Enum.sort(["not_applicable", "compliant" | Enum.map(Enum.uniq(fired), &Atom.to_string/1)])
+              needed =
+                Enum.sort([
+                  "not_applicable",
+                  "compliant" | Enum.map(Enum.uniq(fired), &Atom.to_string/1)
+                ])
 
               codes_gen =
                 map(member_of(permutations(needed)), fn order ->
@@ -263,9 +282,12 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
               bind(codes_gen, fn codes ->
                 bind(packet_gen(fields), fn payload ->
-                  facts = Enum.map(fields, fn {name, type, _domain, one_of} ->
-                    if one_of, do: Fact.new(name, type, one_of: one_of), else: Fact.new(name, type)
-                  end)
+                  facts =
+                    Enum.map(fields, fn {name, type, _domain, one_of} ->
+                      if one_of,
+                        do: Fact.new(name, type, one_of: one_of),
+                        else: Fact.new(name, type)
+                    end)
 
                   constant({Bundle.new(rules, facts, combining: combining), payload, codes})
                 end)
@@ -314,6 +336,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
     # A well-formed two-rule bundle mutated one way at a time.
     defp mutant do
       base_fields = [int_fact("amount"), enum_fact("state", ["high", "low"])]
+
       base_rules = fn outcome0, outcome1 ->
         [
           rule("r0", [], [lit("amount", 1)], outcome0),
@@ -335,6 +358,7 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
           [rule0 | rest] = rules
           predicate = Enum.fetch!(rule0.failure_conditions, 0)
           variable = %{predicate | subject: %Var{name: "x"}}
+
           Bundle.new([%{rule0 | failure_conditions: [variable]} | rest], base_fields,
             combining: :deny_overrides
           )
@@ -386,7 +410,8 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
       )
     end
 
-    defp predicate({name, op, value}), do: %Predicate{op: op, subject: @subject, name: name, value: value}
+    defp predicate({name, op, value}),
+      do: %Predicate{op: op, subject: @subject, name: name, value: value}
 
     defp lit(name, value), do: {name, :has, value}
     defp lit_var(name), do: {name, :has, %Var{name: "x"}}

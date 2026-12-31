@@ -6,7 +6,8 @@ defmodule AshPromotion.Kind.Outcome do
   known outcome is refused.
   """
 
-  @spec map(term(), map()) :: {:ok, term()} | :unknown | {:error, {:unmapped_outcome | :bad_overall, term()}}
+  @spec map(term(), map()) ::
+          {:ok, term()} | :unknown | {:error, {:unmapped_outcome | :bad_overall, term()}}
   def map(:unknown, _outcome_map), do: :unknown
   def map(nil, _outcome_map), do: :unknown
 

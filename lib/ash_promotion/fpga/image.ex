@@ -50,7 +50,6 @@ defmodule AshPromotion.Fpga.Image do
   path answers exactly `AshRules.evaluate/3`'s overall outcome.
   """
 
-
   import Bitwise
   alias AshPromotion.Fpga.Wire
   alias AshRules.Ir.Bundle
@@ -208,7 +207,9 @@ defmodule AshPromotion.Fpga.Image do
           |> Enum.uniq()
 
         needed = Enum.uniq([@not_applicable, @compliant | fired])
-        over = Enum.find(needed, fn name -> byte_size(Atom.to_string(name)) > @entry_max_string end)
+
+        over =
+          Enum.find(needed, fn name -> byte_size(Atom.to_string(name)) > @entry_max_string end)
 
         cond do
           over ->
@@ -322,8 +323,10 @@ defmodule AshPromotion.Fpga.Image do
   end
 
   defp rule_rows(rule, schema, field_indexes, symbol_ids, codes) do
-    with {:ok, app} <- comparators(rule.applicability, :eq, rule, schema, field_indexes, symbol_ids),
-         {:ok, fail} <- comparators(rule.failure_conditions, :eq, rule, schema, field_indexes, symbol_ids),
+    with {:ok, app} <-
+           comparators(rule.applicability, :eq, rule, schema, field_indexes, symbol_ids),
+         {:ok, fail} <-
+           comparators(rule.failure_conditions, :eq, rule, schema, field_indexes, symbol_ids),
          {:ok, fail_neg} <-
            comparators(rule.failure_conditions, :neq, rule, schema, field_indexes, symbol_ids) do
       fire = %{
@@ -364,7 +367,14 @@ defmodule AshPromotion.Fpga.Image do
     end
   end
 
-  defp comparator(%Predicate{op: op, subject: subject, name: name, value: value}, phase, rule, schema, field_indexes, symbol_ids) do
+  defp comparator(
+         %Predicate{op: op, subject: subject, name: name, value: value},
+         phase,
+         rule,
+         schema,
+         field_indexes,
+         symbol_ids
+       ) do
     name = AshRules.Ir.name(name)
 
     cond do
@@ -412,7 +422,8 @@ defmodule AshPromotion.Fpga.Image do
         end
 
       :integer ->
-        if is_integer(value) and not is_boolean(value) and value >= -(1 <<< 31) and value <= (1 <<< 31) - 1 do
+        if is_integer(value) and not is_boolean(value) and value >= -(1 <<< 31) and
+             value <= (1 <<< 31) - 1 do
           {:ok, value &&& 0xFFFFFFFF}
         else
           {:error, {:unsupported, {:literal_out_of_range, name, value}}}

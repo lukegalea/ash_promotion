@@ -96,5 +96,4 @@ defmodule AshPromotion.Kind.Rule do
   @spec prepared_digest(term(), map()) :: String.t() | nil
   def prepared_digest(%{hash: hash}, _ctx), do: hash
   def prepared_digest(_, _ctx), do: nil
-
 end

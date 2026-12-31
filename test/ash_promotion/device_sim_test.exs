@@ -129,7 +129,9 @@ defmodule AshPromotion.DeviceSimTest do
           revision: "1",
           severity: :medium,
           applicability: [],
-          failure_conditions: [%Predicate{op: :has, subject: "subject", name: "flag", value: true}],
+          failure_conditions: [
+            %Predicate{op: :has, subject: "subject", name: "flag", value: true}
+          ],
           outcome: OutcomeDeclaration.new(:noncompliant, "gap"),
           controls: [],
           evidence: []

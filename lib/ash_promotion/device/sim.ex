@@ -101,98 +101,101 @@ defmodule AshPromotion.Device.Sim do
 
     @impl GenServer
     def handle_call({:load, bank, image}, _from, state) do
-    cond do
-      bad_bank?(state, bank) ->
+      cond do
+        bad_bank?(state, bank) ->
+          {:reply, {:error, :bad_bank}, state}
+
+        in_flight?(state, bank) ->
+          {:reply, {:error, :in_flight}, state}
+
+        true ->
+          case Wire.decode_image(image) do
+            {:ok, parsed} ->
+              {:reply, {:ok, state.pid}, %{state | images: Map.put(state.images, bank, parsed)}}
+
+            {:error, reason} ->
+              {:reply, {:error, reason}, state}
+          end
+      end
+    end
+
+    def handle_call({:evaluate, bank, packet_words}, _from, state) do
+      cond do
+        bad_bank?(state, bank) ->
+          {:reply, {:error, :bad_bank}, state}
+
+        is_nil(Map.get(state.images, bank)) ->
+          tick = state.tick + 1
+
+          {:reply, {:ok, 2, 0, tick}, %{state | tick: tick, dropped: state.dropped + 1}}
+
+        true ->
+          tick = state.tick + 1
+
+          case Wire.eval_image(Map.fetch!(state.images, bank), packet_words) do
+            {:ok, status, value} ->
+              {:reply, {:ok, status, value, tick}, %{state | tick: tick}}
+
+            {:error, reason} ->
+              {:reply, {:error, reason}, %{state | tick: tick}}
+          end
+      end
+    end
+
+    def handle_call({:activate, bank}, _from, state) do
+      cond do
+        bad_bank?(state, bank) ->
+          {:reply, {:error, :bad_bank}, state}
+
+        is_nil(Map.get(state.images, bank)) ->
+          {:reply, {:error, :bank_not_loaded}, state}
+
+        true ->
+          epoch = state.epoch + 1
+          {:reply, {:ok, epoch, state.generation}, %{state | epoch: epoch}}
+      end
+    end
+
+    def handle_call(:status, _from, state) do
+      {:reply,
+       %{
+         epoch: state.epoch,
+         in_flight: state.in_flight,
+         dropped: state.dropped,
+         generation: state.generation
+       }, state}
+    end
+
+    def handle_call({:release, bank}, _from, state) do
+      cond do
+        bad_bank?(state, bank) ->
+          {:reply, {:error, :bad_bank}, state}
+
+        in_flight?(state, bank) ->
+          {:reply, {:error, :in_flight}, state}
+
+        true ->
+          {:reply, :ok, %{state | images: Map.put(state.images, bank, nil)}}
+      end
+    end
+
+    def handle_call({:park, bank}, _from, state) do
+      if bad_bank?(state, bank) do
         {:reply, {:error, :bad_bank}, state}
-
-      in_flight?(state, bank) ->
-        {:reply, {:error, :in_flight}, state}
-
-      true ->
-        case Wire.decode_image(image) do
-          {:ok, parsed} ->
-            {:reply, {:ok, state.pid}, %{state | images: Map.put(state.images, bank, parsed)}}
-
-          {:error, reason} ->
-            {:reply, {:error, reason}, state}
-        end
+      else
+        {:reply, :ok, bump_in_flight(state, bank, +1)}
+      end
     end
-  end
 
-  def handle_call({:evaluate, bank, packet_words}, _from, state) do
-    cond do
-      bad_bank?(state, bank) ->
-        {:reply, {:error, :bad_bank}, state}
-
-      is_nil(Map.get(state.images, bank)) ->
-        tick = state.tick + 1
-
-        {:reply, {:ok, 2, 0, tick},
-         %{state | tick: tick, dropped: state.dropped + 1}}
-
-      true ->
-        tick = state.tick + 1
-
-        case Wire.eval_image(Map.fetch!(state.images, bank), packet_words) do
-          {:ok, status, value} ->
-            {:reply, {:ok, status, value, tick}, %{state | tick: tick}}
-
-          {:error, reason} ->
-            {:reply, {:error, reason}, %{state | tick: tick}}
-        end
+    def handle_call({:unpark, bank}, _from, state) do
+      {:reply, :ok, bump_in_flight(state, bank, -1)}
     end
-  end
 
-  def handle_call({:activate, bank}, _from, state) do
-    cond do
-      bad_bank?(state, bank) ->
-        {:reply, {:error, :bad_bank}, state}
+    defp bad_bank?(state, bank), do: not is_map_key(state.images, bank)
 
-      is_nil(Map.get(state.images, bank)) ->
-        {:reply, {:error, :bank_not_loaded}, state}
+    defp in_flight?(state, bank), do: Map.get(state.in_flight, bank, 0) > 0
 
-      true ->
-        epoch = state.epoch + 1
-        {:reply, {:ok, epoch, state.generation}, %{state | epoch: epoch}}
-    end
-  end
-
-  def handle_call(:status, _from, state) do
-    {:reply,
-     %{epoch: state.epoch, in_flight: state.in_flight, dropped: state.dropped, generation: state.generation},
-     state}
-  end
-
-  def handle_call({:release, bank}, _from, state) do
-    cond do
-      bad_bank?(state, bank) ->
-        {:reply, {:error, :bad_bank}, state}
-
-      in_flight?(state, bank) ->
-        {:reply, {:error, :in_flight}, state}
-
-      true ->
-        {:reply, :ok, %{state | images: Map.put(state.images, bank, nil)}}
-    end
-  end
-
-  def handle_call({:park, bank}, _from, state) do
-    if bad_bank?(state, bank) do
-      {:reply, {:error, :bad_bank}, state}
-    else
-      {:reply, :ok, bump_in_flight(state, bank, +1)}
-    end
-  end
-
-  def handle_call({:unpark, bank}, _from, state) do
-    {:reply, :ok, bump_in_flight(state, bank, -1)}
-  end
-
-  defp bad_bank?(state, bank), do: not is_map_key(state.images, bank)
-
-  defp in_flight?(state, bank), do: Map.get(state.in_flight, bank, 0) > 0
-
-  defp bump_in_flight(state, bank, delta),
-    do: %{state | in_flight: Map.update!(state.in_flight, bank, fn n -> max(0, n + delta) end)}
+    defp bump_in_flight(state, bank, delta),
+      do: %{state | in_flight: Map.update!(state.in_flight, bank, fn n -> max(0, n + delta) end)}
   end
 end

@@ -176,11 +176,18 @@ if Code.ensure_loaded?(Mix.Project) do
         )
 
       [
-        vector("deny_fire_wins_over_earlier_compliant", image, %{"ready" => 2, "amount" => 9}, 0, 0),
+        vector(
+          "deny_fire_wins_over_earlier_compliant",
+          image,
+          %{"ready" => 2, "amount" => 9},
+          0,
+          0
+        ),
         vector("deny_compliant_when_no_fire", image, %{"ready" => 1, "amount" => 9}, 0, 1),
         vector("deny_not_applicable_default", image, %{"ready" => 9, "amount" => 9}, 0, 2)
       ]
     end
+
     defp maybe_unknown_case do
       image =
         image(
@@ -205,7 +212,9 @@ if Code.ensure_loaded?(Mix.Project) do
     # exactly one full validity word (bit 31 = the enum).
     defp straddle_case do
       fields =
-        Enum.map(1..31, fn i -> field("b" <> String.pad_leading(Integer.to_string(i), 2, "0"), 1, 1) end)
+        Enum.map(1..31, fn i ->
+          field("b" <> String.pad_leading(Integer.to_string(i), 2, "0"), 1, 1)
+        end)
 
       fields = fields ++ [field("state", 16, 2)]
       b31 = 30
@@ -218,7 +227,14 @@ if Code.ensure_loaded?(Mix.Project) do
           [row(0, 1, [{b31, 0, 1}]), row(1, 0, [{b31, 1, 1}])],
           0
         )
-      false_packet = Map.new(Enum.map(1..31, fn i -> {"b" <> String.pad_leading(Integer.to_string(i), 2, "0"), false} end))
+
+      false_packet =
+        Map.new(
+          Enum.map(1..31, fn i ->
+            {"b" <> String.pad_leading(Integer.to_string(i), 2, "0"), false}
+          end)
+        )
+
       true_packet = Map.put(false_packet, "b31", true)
 
       [
@@ -252,7 +268,8 @@ if Code.ensure_loaded?(Mix.Project) do
       )
     end
 
-    defp field(name, width, kind), do: %{index: 0, name: name, width: width, kind: kind, valid_index: 0}
+    defp field(name, width, kind),
+      do: %{index: 0, name: name, width: width, kind: kind, valid_index: 0}
 
     defp row(priority, outcome, comparators),
       do: %{priority: priority, outcome: outcome, comparators: comparators}

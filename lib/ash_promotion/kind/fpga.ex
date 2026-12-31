@@ -41,6 +41,7 @@ defmodule AshPromotion.Kind.Fpga do
   def prepare(candidate, _ctx) do
     artifact = candidate.artifact
     encoded = artifact["locator"]["image"]
+
     cond do
       is_nil(encoded) ->
         {:error, {:artifact_missing_locator, "image"}}
