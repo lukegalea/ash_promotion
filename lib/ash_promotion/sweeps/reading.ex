@@ -5,7 +5,7 @@ defmodule AshPromotion.Sweeps.Reading do
   never a promotion.
 
   * **Window** — the rows of the slot's CURRENT epoch, last N by `seq` desc
-    where N = `min(journal["max_rows"], #{@cap})`. The guard window (the last
+    where N = `min(journal["max_rows"], 1000)`. The guard window (the last
     `guard["window"]` rows of the same fetch) rides along.
   * **Record** — `Reading.compute/2` over the window, stored through
     `:record_reading` (string-keyed, as it round-trips through JSONB) and
@@ -43,7 +43,7 @@ defmodule AshPromotion.Sweeps.Reading do
       Telemetry.reading_computed(slot, reading)
 
       with {slot, guard} <- act_on_guard(slot, rows),
-           {slot, reopen} <- reopen_on_drift(slot, reading) do
+           {_slot, reopen} <- reopen_on_drift(slot, reading) do
         {:ok, %{reading: reading, guard: guard, reopen: reopen}}
       end
     end
