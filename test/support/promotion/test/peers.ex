@@ -142,7 +142,6 @@ defmodule Promotion.Test.Peers do
 
   defp beam_path(file), do: Path.join(build_dir(), Path.basename(file, ".exs") <> ".beam")
 
-
   defp ensure_distribution do
     if not Node.alive?() do
       if System.find_executable("epmd"), do: :os.cmd(~c"epmd -daemon")

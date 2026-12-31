@@ -337,5 +337,4 @@ defmodule AshPromotion.KindBeamTest do
   defp candidate_row(candidate_id) do
     Candidate |> Ash.Query.filter(id: candidate_id) |> Ash.read_one!(authorize?: false)
   end
-
 end
