@@ -115,6 +115,7 @@ defmodule AshPromotion.Sweeps.Reading do
       {slot, Reopen.record_drift(slot)}
     end
   end
+
   defp reading_limit(slot) do
     slot.journal
     |> Kernel.||(%{})
