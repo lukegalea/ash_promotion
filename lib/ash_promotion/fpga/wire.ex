@@ -136,6 +136,12 @@ defmodule AshPromotion.Fpga.Wire do
       n_outcomes < 1 or n_outcomes > @max_outcomes ->
         {:bad_n_outcomes, n_outcomes}
 
+      true -> shape_problem(image, n_fields, n_outcomes)
+    end
+  end
+
+  defp shape_problem(image, n_fields, n_outcomes) do
+    cond do
       MapSet.new(Enum.map(image.fields, & &1.index)) != MapSet.new(0..(n_fields - 1)) ->
         :field_indexes_not_dense
 
