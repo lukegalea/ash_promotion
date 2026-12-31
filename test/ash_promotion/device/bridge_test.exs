@@ -162,6 +162,7 @@ defmodule AshPromotion.DeviceBridgeTest do
     status = v["status"]
     value = v["value"]
 
+    assert {:ok, _} = Device.load(0, image(v))
     assert {:ok, ^status, ^value, _tick} = Device.evaluate(0, v["words"])
     assert {:ok, 1, _gen} = Device.activate(0)
     assert %{epoch: 1} = Device.status()
