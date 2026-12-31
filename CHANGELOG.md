@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+The device contract (W2c): the `AshPromotion.Device` behaviour (init /
+capabilities / load / evaluate / activate / status / release; result
+statuses 0 answered, 1 unknown, 2 refused; `generation` names one boot of
+the fabric), the double-banked `AshPromotion.Device.Sim` over the same
+bytes, and wire format v1 (`AshPromotion.Fpga.Wire` — image bytes, packet
+words, result words; `test/support/fpga/wire_golden.jsonl` is the golden
+file the W6a RTL testbench replays). The `Fpga` decoder
+(`AshPromotion.Kind.Fpga`): a `table_image` artifact answered through the
+configured device (default the Sim), bank from `decoder_opts["bank"]`,
+completions from another generation refused `{:stale_generation, gen}`,
+references the bank's in-flight count, release refused `{:in_flight, n}`
+while a completion is parked. The lowering `AshPromotion.Fpga.Image.lower/2`
+transcribes `AshRules.Evaluator.Direct` exactly for `:first_applicable`
+bundles and `:deny_overrides` bundles whose rules all assert the same
+outcome — applicability and failure conditions as `eq`/`neq` comparators
+over ground literals on `missing: :false`/`:no_fact` facts — and refuses
+everything else with `{:error, {:unsupported, reason}}`; the property test
+holds Sim ≡ Direct over generated bundles with a fixed seed.
+
 The `Model` decoder (`AshPromotion.Kind.Model`, optional `ash_judgments`): a
 question_version artifact whose pinned profile must report the locator's
 digest; the generated `judge_<name>` action serves asks — cache mode `:live`

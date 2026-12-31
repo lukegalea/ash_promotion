@@ -55,7 +55,11 @@ defmodule AshPromotion.Kind do
 
   @optional_callbacks [activate: 2, references: 2, release: 2]
 
-  @default_decoders %{rule: AshPromotion.Kind.Rule, model: AshPromotion.Kind.Model}
+  @default_decoders %{
+    rule: AshPromotion.Kind.Rule,
+    model: AshPromotion.Kind.Model,
+    fpga: AshPromotion.Kind.Fpga
+  }
 
   @doc "The default decoder module for `kind`, or {:error, {:no_decoder, kind}}."
   @spec for(atom()) :: {:ok, module()} | {:error, {:no_decoder, atom()}}

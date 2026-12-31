@@ -48,11 +48,14 @@ end
 
 A kind is an adapter implementing `AshPromotion.Kind` (`prepare / evaluate / agree? / activate /
 references / release / live_shadow?`). Shipped: `AshPromotion.Kind.Rule` (an `AshRules` bundle,
-optional dependency `:ash_rules`) and `AshPromotion.Kind.Model` (an `AshJudgments` question_version
+optional dependency `:ash_rules`), `AshPromotion.Kind.Model` (an `AshJudgments` question_version
 with a pinned profile, optional dependency `:ash_judgments` — a shadow evaluation records a
-`mode: :shadow` row with `shadow_of`, never banded, never materialised). Planned: `Beam`, `Fpga`,
-`Projection`. A host may ship its own decoder module per candidate (`decoder` attribute); the
-default comes from `AshPromotion.Kind.for/1`.
+`mode: :shadow` row with `shadow_of`, never banded, never materialised) and `AshPromotion.Kind.Fpga`
+(a wire v1 `table_image`, answered by an `AshPromotion.Device` — the double-banked
+`AshPromotion.Device.Sim` by default, the same behaviour a board bridge implements; the lowering
+`AshPromotion.Fpga.Image.lower/2` refuses anything outside the conjunction subset). Planned:
+`Beam`, `Projection`. A host may ship its own decoder module per candidate (`decoder` attribute);
+the default comes from `AshPromotion.Kind.for/1`.
 
 ## Dispatch
 
@@ -95,7 +98,7 @@ config :ash_promotion,
   proposal: MyApp.Promotion.Proposals,      # AshPromotion.Proposal
   residual: MyApp.Promotion.Residual,       # AshPromotion.Residual (default: none)
   release_manifest: MyApp.ReleaseManifest,  # AshAgent.ReleaseManifest-shaped active/2
-  device: {MyApp.Device, []},               # AshPromotion.Device (W2)
+  device: {MyApp.Device, []},               # AshPromotion.Device (default: Sim)
   reading_cron: "*/5 * * * *",
   purge_cron: "*/10 * * * *"
 ```

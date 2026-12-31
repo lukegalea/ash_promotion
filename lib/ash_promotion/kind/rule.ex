@@ -71,7 +71,7 @@ defmodule AshPromotion.Kind.Rule do
       |> Enum.map(fn {field, value} -> {subject, to_string(field), value} end)
 
     with {:ok, result} <- AshRules.evaluate(bundle, triples, []) do
-      map_outcome(result.overall, outcome_map)
+      AshPromotion.Kind.Outcome.map(result.overall, outcome_map)
     end
   rescue
     e -> {:error, Exception.format(:error, e)}
@@ -97,15 +97,4 @@ defmodule AshPromotion.Kind.Rule do
   def prepared_digest(%{hash: hash}, _ctx), do: hash
   def prepared_digest(_, _ctx), do: nil
 
-  defp map_outcome(:unknown, _outcome_map), do: :unknown
-  defp map_outcome(nil, _outcome_map), do: :unknown
-
-  defp map_outcome(overall, outcome_map) when is_atom(overall) do
-    case outcome_map[Atom.to_string(overall)] || outcome_map[overall] do
-      nil -> {:error, {:unmapped_outcome, overall}}
-      value -> {:ok, value}
-    end
-  end
-
-  defp map_outcome(other, _outcome_map), do: {:error, {:bad_overall, other}}
 end
