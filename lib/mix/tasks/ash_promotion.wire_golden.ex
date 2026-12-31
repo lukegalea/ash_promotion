@@ -33,11 +33,7 @@ if Code.ensure_loaded?(Mix.Project) do
         default_only_case()
       ]
 
-      json =
-        cases
-        |> List.flatten()
-        |> Enum.map(&Jason.encode!/1)
-        |> Enum.join("\n")
+      json = cases |> List.flatten() |> Enum.map_join("\n", &Jason.encode!/1)
 
       File.mkdir_p!(Path.dirname(@path))
       File.write!(@path, json <> "\n")

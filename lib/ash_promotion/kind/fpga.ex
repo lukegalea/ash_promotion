@@ -31,6 +31,7 @@ defmodule AshPromotion.Kind.Fpga do
   @behaviour AshPromotion.Kind
 
   alias AshPromotion.Device
+  alias AshPromotion.Fpga.Image
   alias AshPromotion.Fpga.Wire
   alias AshPromotion.Kind.Outcome
 
@@ -40,35 +41,39 @@ defmodule AshPromotion.Kind.Fpga do
   @impl true
   def prepare(candidate, _ctx) do
     artifact = candidate.artifact
-    encoded = artifact["locator"]["image"]
 
-    cond do
-      is_nil(encoded) ->
-        {:error, {:artifact_missing_locator, "image"}}
+    if is_nil(artifact["locator"]["image"]) do
+      {:error, {:artifact_missing_locator, "image"}}
+    else
+      prepare_image(artifact, candidate.decoder_opts)
+    end
+  end
 
-      true ->
-        with {:ok, image} <- Base.decode64(encoded),
-             hash = AshPromotion.Fpga.Image.sha256(image),
-             {:ok, parsed} <- Wire.decode_image(image) do
-          if hash == artifact["content_hash"] do
-            with :ok <- check_outcome_codes(parsed, candidate.decoder_opts),
-                 {:ok, %{generation: generation}} <- Device.status() do
-              {:ok,
-               %{
-                 image: image,
-                 parsed: parsed,
-                 hash: hash,
-                 bank: bank_of(candidate),
-                 generation: generation
-               }}
-            end
-          else
-            {:error, {:prepared_hash_mismatch, artifact["content_hash"], hash}}
-          end
-        else
-          :error -> {:error, {:artifact_bad_locator, "image_not_base64"}}
-          {:error, _} = error -> error
-        end
+  defp prepare_image(artifact, decoder_opts) do
+    with {:ok, image} <- Base.decode64(artifact["locator"]["image"]),
+         hash = Image.sha256(image),
+         {:ok, parsed} <- Wire.decode_image(image),
+         :ok <- check_hash(artifact, hash),
+         :ok <- check_outcome_codes(parsed, decoder_opts),
+         {:ok, %{generation: generation}} <- Device.status() do
+      {:ok,
+       %{
+         image: image,
+         parsed: parsed,
+         hash: hash,
+         bank: bank_of(decoder_opts),
+         generation: generation
+       }}
+    else
+      :error -> {:error, {:artifact_bad_locator, "image_not_base64"}}
+    end
+  end
+
+  defp check_hash(artifact, hash) do
+    if hash == artifact["content_hash"] do
+      :ok
+    else
+      {:error, {:prepared_hash_mismatch, artifact["content_hash"], hash}}
     end
   end
 
@@ -121,8 +126,8 @@ defmodule AshPromotion.Kind.Fpga do
 
   # --- internals -------------------------------------------------------------
 
-  defp bank_of(candidate) do
-    case candidate.decoder_opts["bank"] do
+  defp bank_of(decoder_opts) do
+    case decoder_opts["bank"] do
       bank when bank in [0, 1] -> bank
       _other -> 0
     end
@@ -134,20 +139,24 @@ defmodule AshPromotion.Kind.Fpga do
     codes = decoder_opts["outcome_codes"]
 
     if is_map(codes) do
-      parsed.outcomes
-      |> Enum.with_index()
-      |> Enum.reduce_while(:ok, fn {name, index}, :ok ->
-        pinned = codes[name] || codes[safe_atom(name)]
-
-        if pinned == index do
-          {:cont, :ok}
-        else
-          {:halt, {:error, {:outcome_codes_mismatch, name, index, pinned}}}
-        end
-      end)
+      validate_codes(parsed.outcomes, codes)
     else
       :ok
     end
+  end
+
+  defp validate_codes(outcomes, codes) do
+    outcomes
+    |> Enum.with_index()
+    |> Enum.reduce_while(:ok, fn {name, index}, :ok ->
+      pinned = codes[name] || codes[safe_atom(name)]
+
+      if pinned == index do
+        {:cont, :ok}
+      else
+        {:halt, {:error, {:outcome_codes_mismatch, name, index, pinned}}}
+      end
+    end)
   end
 
   defp safe_atom(name) when is_binary(name), do: String.to_atom(name)

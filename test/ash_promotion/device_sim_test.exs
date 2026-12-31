@@ -12,6 +12,7 @@ defmodule AshPromotion.DeviceSimTest do
   alias AshPromotion.Device
   alias AshPromotion.Device.Sim
   alias AshPromotion.Fpga.Image
+  alias AshPromotion.Fpga.Wire
   alias AshRules.Ir.Bundle
   alias AshRules.Ir.Fact
   alias AshRules.Ir.OutcomeDeclaration
@@ -153,8 +154,8 @@ defmodule AshPromotion.DeviceSimTest do
 
     defp packet_words do
       # both banks' images are one boolean field, so the words share a shape
-      {:ok, parsed} = AshPromotion.Fpga.Wire.decode_image(boolean_image(1))
-      {:ok, words} = AshPromotion.Fpga.Wire.encode_packet(parsed, %{"flag" => true})
+      {:ok, parsed} = Wire.decode_image(boolean_image(1))
+      {:ok, words} = Wire.encode_packet(parsed, %{"flag" => true})
       words
     end
   end

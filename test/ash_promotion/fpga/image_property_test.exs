@@ -231,85 +231,93 @@ defmodule AshPromotion.Fpga.ImagePropertyTest do
 
     # --- generators ------------------------------------------------------------
 
-    # fields: %{name => {type, value generator, one_of}}
-    defp bundle_and_packet do
-      fields_gen =
-        uniq_list_of(
-          bind(member_of(["aa", "bb", "cc", "dd"]), fn name ->
-            one_of([
-              constant({name, :integer, integer(-64..64), nil}),
-              constant({name, :boolean, boolean(), nil}),
-              bind(member_of([["v1", "v2"], ["v2", "v3"], ["v1", "v3", "v4"]]), fn one_of ->
-                constant({name, :atom, member_of(one_of), one_of})
-              end)
-            ])
-          end),
-          length: 1..4,
-          uniq_by: &elem(&1, 0)
-        )
+    defp bundle_and_packet, do: bind(fields_gen(), &shapes_step/1)
 
-      bind(fields_gen, fn fields ->
-        bind(list_of(shape_gen(fields), min_length: 1, max_length: 3), fn shapes ->
-          bind(member_of([:first_applicable, :deny_overrides]), fn combining ->
-            fired_gen =
-              if combining == :deny_overrides do
-                map(member_of([:noncompliant, :unknown, :error]), fn outcome ->
-                  Enum.map(shapes, fn _shape -> outcome end)
-                end)
-              else
-                list_of(member_of([:noncompliant, :unknown, :error]), length: length(shapes))
-              end
-
-            bind(fired_gen, fn fired ->
-              rules =
-                shapes
-                |> Enum.zip(fired)
-                |> Enum.with_index()
-                |> Enum.map(fn {{{app, fails, _placeholder}, outcome}, i} ->
-                  rule("r#{i}", app, fails, outcome)
-                end)
-
-              needed =
-                Enum.sort([
-                  "not_applicable",
-                  "compliant" | Enum.map(Enum.uniq(fired), &Atom.to_string/1)
-                ])
-
-              codes_gen =
-                map(member_of(permutations(needed)), fn order ->
-                  Map.new(Enum.with_index(order), fn {name, i} -> {name, i} end)
-                end)
-
-              bind(codes_gen, fn codes ->
-                bind(packet_gen(fields), fn payload ->
-                  facts =
-                    Enum.map(fields, fn {name, type, _domain, one_of} ->
-                      if one_of,
-                        do: Fact.new(name, type, one_of: one_of),
-                        else: Fact.new(name, type)
-                    end)
-
-                  constant({Bundle.new(rules, facts, combining: combining), payload, codes})
-                end)
-              end)
+    # fields: {name, type, value generator, one_of}
+    defp fields_gen do
+      uniq_list_of(
+        bind(member_of(["aa", "bb", "cc", "dd"]), fn name ->
+          one_of([
+            constant({name, :integer, integer(-64..64), nil}),
+            constant({name, :boolean, boolean(), nil}),
+            bind(member_of([["v1", "v2"], ["v2", "v3"], ["v1", "v3", "v4"]]), fn one_of ->
+              constant({name, :atom, member_of(one_of), one_of})
             end)
-          end)
-        end)
+          ])
+        end),
+        length: 1..4,
+        uniq_by: &elem(&1, 0)
+      )
+    end
+
+    defp shapes_step(fields),
+      do: bind(list_of(shape_gen(fields), min_length: 1, max_length: 3), &combining_step(fields, &1))
+
+    defp combining_step(fields, shapes),
+      do: bind(member_of([:first_applicable, :deny_overrides]), &fired_step(fields, shapes, &1))
+
+    defp fired_step(fields, shapes, combining),
+      do: bind(fired_gen(combining, length(shapes)), &codes_step(fields, shapes, combining, &1))
+
+    defp fired_gen(:deny_overrides, n_rules) do
+      map(member_of([:noncompliant, :unknown, :error]), fn outcome ->
+        List.duplicate(outcome, n_rules)
       end)
+    end
+
+    defp fired_gen(_combining, n_rules),
+      do: list_of(member_of([:noncompliant, :unknown, :error]), length: n_rules)
+
+    defp codes_step(fields, shapes, combining, fired) do
+      needed =
+        Enum.sort(["not_applicable", "compliant" | Enum.map(Enum.uniq(fired), &Atom.to_string/1)])
+
+      codes_gen =
+        map(member_of(permutations(needed)), fn order ->
+          Map.new(Enum.with_index(order), fn {name, i} -> {name, i} end)
+        end)
+
+      bind(codes_gen, &packet_step(fields, shapes, combining, fired, &1))
+    end
+
+    defp packet_step(fields, shapes, combining, fired, codes),
+      do: bind(packet_gen(fields), &constant_step(fields, shapes, combining, fired, codes, &1))
+
+    defp constant_step(fields, shapes, combining, fired, codes, payload) do
+      rules =
+        shapes
+        |> Enum.zip(fired)
+        |> Enum.with_index()
+        |> Enum.map(fn {{{app, fails, _placeholder}, outcome}, i} ->
+          rule("r#{i}", app, fails, outcome)
+        end)
+
+      facts =
+        Enum.map(fields, fn {name, type, _domain, one_of} ->
+          if one_of, do: Fact.new(name, type, one_of: one_of), else: Fact.new(name, type)
+        end)
+
+      constant({Bundle.new(rules, facts, combining: combining), payload, codes})
     end
 
     # A rule shape: {applicability literals, failure literals} over the fields.
     defp shape_gen(fields) do
-      literal_gen = fn ->
-        bind(member_of(Map.to_list(fields)), fn {name, _type, domain, _one_of} ->
-          bind(member_of([:has, :neg]), fn op ->
-            map(domain, fn value -> {name, op, value} end)
-          end)
+      bind(list_of(literal_gen(fields), length: 0..2), fn app ->
+        map(list_of(literal_gen(fields), length: 0..2), fn fails ->
+          {app, fails, :noncompliant}
         end)
-      end
+      end)
+    end
 
-      bind(list_of(literal_gen.(), length: 0..2), fn app ->
-        map(list_of(literal_gen.(), length: 0..2), fn fails -> {app, fails, :noncompliant} end)
+    defp literal_gen(fields) do
+      bind(member_of(Map.to_list(fields)), fn {name, _type, domain, _one_of} ->
+        map(op_value_gen(domain), fn {op, value} -> {name, op, value} end)
+      end)
+    end
+
+    defp op_value_gen(domain) do
+      bind(member_of([:has, :neg]), fn op ->
+        map(domain, fn value -> {op, value} end)
       end)
     end
 

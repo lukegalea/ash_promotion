@@ -20,6 +20,7 @@ defmodule AshPromotion.Kind.Rule do
 
   @behaviour AshPromotion.Kind
 
+  alias AshPromotion.Kind.Outcome
   alias AshRules.Ir.Bundle
 
   @impl true
@@ -71,7 +72,7 @@ defmodule AshPromotion.Kind.Rule do
       |> Enum.map(fn {field, value} -> {subject, to_string(field), value} end)
 
     with {:ok, result} <- AshRules.evaluate(bundle, triples, []) do
-      AshPromotion.Kind.Outcome.map(result.overall, outcome_map)
+      Outcome.map(result.overall, outcome_map)
     end
   rescue
     e -> {:error, Exception.format(:error, e)}

@@ -12,6 +12,7 @@ defmodule AshPromotion.KindFpgaTest do
   use Promotion.Test.DataCase, async: false
 
   alias AshPromotion.Device
+  alias AshPromotion.Device.Sim
   alias AshPromotion.Fpga.Image
   alias AshPromotion.Fpga.Wire
   alias AshPromotion.Kind.Fpga
@@ -202,7 +203,7 @@ defmodule AshPromotion.KindFpgaTest do
 
         {:ok, {_module, sim}} = Device.device()
 
-        AshPromotion.Device.Sim.park(sim, 0, fn ->
+        Sim.park(sim, 0, fn ->
           assert Fpga.references(prepared, %{}) == 1
           assert {:error, :in_flight} = Fpga.release(prepared, %{})
         end)

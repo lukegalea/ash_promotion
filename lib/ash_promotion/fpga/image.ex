@@ -207,20 +207,18 @@ defmodule AshPromotion.Fpga.Image do
           |> Enum.uniq()
 
         needed = Enum.uniq([@not_applicable, @compliant | fired])
+        outcomes_from(needed, opts)
+      end
+  end
 
-        over =
-          Enum.find(needed, fn name -> byte_size(Atom.to_string(name)) > @entry_max_string end)
+  defp outcomes_from(needed, opts) do
+    over =
+      Enum.find(needed, fn name -> byte_size(Atom.to_string(name)) > @entry_max_string end)
 
-        cond do
-          over ->
-            {:error, {:unsupported, {:outcome_name_too_long, over}}}
-
-          length(needed) > 255 ->
-            {:error, {:unsupported, {:too_many_outcomes, length(needed)}}}
-
-          true ->
-            assign_outcomes(needed, opts[:outcome_codes])
-        end
+    if over do
+      {:error, {:unsupported, {:outcome_name_too_long, over}}}
+    else
+      assign_outcomes(needed, opts[:outcome_codes])
     end
   end
 
@@ -247,12 +245,10 @@ defmodule AshPromotion.Fpga.Image do
     |> Enum.reduce_while({:ok, %{}}, fn name, {:ok, acc} ->
       code = outcome_codes[name] || outcome_codes[safe_atom(name)]
 
-      cond do
-        is_integer(code) and code >= 0 ->
-          {:cont, {:ok, Map.put(acc, name, code)}}
-
-        true ->
-          {:halt, {:error, {:bad_outcome_codes, {:missing_code, name}}}}
+      if is_integer(code) and code >= 0 do
+        {:cont, {:ok, Map.put(acc, name, code)}}
+      else
+        {:halt, {:error, {:bad_outcome_codes, {:missing_code, name}}}}
       end
     end)
     |> case do
@@ -381,71 +377,70 @@ defmodule AshPromotion.Fpga.Image do
       var?(subject) or var?(value) ->
         {:error, {:unsupported, {:variable_predicate, rule.id, name}}}
 
-      op == :has and phase != :eq ->
-        {:error, {:unsupported, {:op, rule.id, op}}}
-
-      op == :neg and phase != :neq ->
-        {:error, {:unsupported, {:op, rule.id, op}}}
-
-      op not in [:has, :neg] ->
+      op != phase_op(phase) ->
         {:error, {:unsupported, {:op, rule.id, op}}}
 
       not is_map_key(field_indexes, name) ->
         {:error, {:unsupported, {:undeclared_predicate, rule.id, name}}}
 
       true ->
-        fact = Map.fetch!(schema, name)
-
-        case literal_value(value, fact, symbol_ids) do
-          {:ok, wire_value} ->
-            {:ok, {Map.fetch!(field_indexes, name), if(op == :has, do: 0, else: 1), wire_value}}
-
-          {:error, _} = error ->
-            error
-        end
+        lower_comparator(op, Map.fetch!(field_indexes, name), Map.fetch!(schema, name), value, symbol_ids)
     end
   end
 
   defp comparator(_other, _phase, rule, _schema, _field_indexes, _symbol_ids),
     do: {:error, {:unsupported, {:bad_predicate, rule.id}}}
 
+  defp phase_op(:eq), do: :has
+  defp phase_op(:neq), do: :neg
+
+  defp lower_comparator(op, field_index, fact, value, symbol_ids) do
+    case literal_value(value, fact, symbol_ids) do
+      {:ok, wire_value} -> {:ok, {field_index, if(op == :has, do: 0, else: 1), wire_value}}
+      {:error, _} = error -> error
+    end
+  end
+
   defp var?(%Var{}), do: true
   defp var?(_), do: false
 
-  defp literal_value(value, %Fact{name: name, type: type, one_of: one_of}, symbol_ids) do
+  defp literal_value(value, %Fact{name: name, type: type} = fact, symbol_ids) do
     case type do
-      :boolean ->
-        if is_boolean(value) do
-          {:ok, if(value, do: 1, else: 0)}
+      :boolean -> boolean_literal(value, name)
+      :integer -> integer_literal(value, name)
+      atom_or_string when atom_or_string in [:atom, :string] -> enum_literal(value, fact, symbol_ids)
+      _other -> {:error, {:unsupported, {:field_type, name, type}}}
+    end
+  end
+
+  defp boolean_literal(value, name) do
+    if is_boolean(value) do
+      {:ok, if(value, do: 1, else: 0)}
+    else
+      {:error, {:unsupported, {:literal_not_boolean, name, value}}}
+    end
+  end
+
+  defp integer_literal(value, name) do
+    if is_integer(value) and not is_boolean(value) and value >= -(1 <<< 31) and
+         value <= (1 <<< 31) - 1 do
+      {:ok, value &&& 0xFFFFFFFF}
+    else
+      {:error, {:unsupported, {:literal_out_of_range, name, value}}}
+    end
+  end
+
+  defp enum_literal(value, %Fact{name: name, one_of: one_of}, symbol_ids) do
+    case to_name(value) do
+      nil ->
+        {:error, {:unsupported, {:literal_not_in_vocabulary, name, value}}}
+
+      literal ->
+        if literal in Enum.map(one_of, &to_name/1) do
+          {:ok, Map.fetch!(symbol_ids, literal)}
         else
-          {:error, {:unsupported, {:literal_not_boolean, name, value}}}
+          {:error, {:unsupported, {:literal_not_in_vocabulary, name, literal}}}
         end
-
-      :integer ->
-        if is_integer(value) and not is_boolean(value) and value >= -(1 <<< 31) and
-             value <= (1 <<< 31) - 1 do
-          {:ok, value &&& 0xFFFFFFFF}
-        else
-          {:error, {:unsupported, {:literal_out_of_range, name, value}}}
-        end
-
-      atom_or_string when atom_or_string in [:atom, :string] ->
-        literal = to_name(value)
-        vocabulary = Enum.map(one_of, &to_name/1)
-
-        cond do
-          is_nil(literal) ->
-            {:error, {:unsupported, {:literal_not_in_vocabulary, name, value}}}
-
-          literal not in vocabulary ->
-            {:error, {:unsupported, {:literal_not_in_vocabulary, name, literal}}}
-
-          true ->
-            {:ok, Map.fetch!(symbol_ids, literal)}
-        end
-
-      _other ->
-        {:error, {:unsupported, {:field_type, name, type}}}
     end
   end
 

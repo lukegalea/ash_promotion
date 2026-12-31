@@ -108,32 +108,41 @@ defmodule AshPromotion.Fpga.Wire do
   @doc "Serializes a builder's image struct to wire v1 bytes."
   @spec encode_image(t()) :: {:ok, binary()} | {:error, {:bad_image, term()}}
   def encode_image(%__MODULE__{} = image) do
+    case image_problem(image) do
+      nil ->
+        build_image(image)
+
+      problem ->
+        {:error, {:bad_image, problem}}
+    end
+  end
+
+  def encode_image(_other), do: {:error, {:bad_image, :not_a_wire_struct}}
+
+  defp image_problem(image) do
+    n_fields = length(image.fields)
+    n_outcomes = length(image.outcomes)
+
+    cond do
+      n_fields < 1 or n_fields > @max_fields -> {:bad_n_fields, n_fields}
+      length(image.rows) > @max_rows -> {:too_many_rows, length(image.rows)}
+      length(image.symbols) > @max_symbols -> {:too_many_symbols, length(image.symbols)}
+      n_outcomes < 1 or n_outcomes > @max_outcomes -> {:bad_n_outcomes, n_outcomes}
+      MapSet.new(Enum.map(image.fields, & &1.index)) != MapSet.new(0..(n_fields - 1)) ->
+        :field_indexes_not_dense
+
+      image.default_outcome >= n_outcomes -> :default_outcome_out_of_range
+      true -> nil
+    end
+  end
+
+  defp build_image(image) do
     n_fields = length(image.fields)
     n_rows = length(image.rows)
     n_symbols = length(image.symbols)
     n_outcomes = length(image.outcomes)
 
-    cond do
-      n_fields < 1 or n_fields > @max_fields ->
-        {:error, {:bad_image, {:bad_n_fields, n_fields}}}
-
-      n_rows > @max_rows ->
-        {:error, {:bad_image, {:too_many_rows, n_rows}}}
-
-      n_symbols > @max_symbols ->
-        {:error, {:bad_image, {:too_many_symbols, n_symbols}}}
-
-      n_outcomes < 1 or n_outcomes > @max_outcomes ->
-        {:error, {:bad_image, {:bad_n_outcomes, n_outcomes}}}
-
-      MapSet.new(Enum.map(image.fields, & &1.index)) != MapSet.new(0..(n_fields - 1)) ->
-        {:error, {:bad_image, :field_indexes_not_dense}}
-
-      image.default_outcome >= n_outcomes ->
-        {:error, {:bad_image, :default_outcome_out_of_range}}
-
-      true ->
-        with :ok <- check_fields(image.fields),
+    with :ok <- check_fields(image.fields),
              :ok <- check_strings(image.symbols),
              :ok <- check_strings(image.outcomes),
              :ok <- check_rows(image.rows, n_fields, n_outcomes) do
@@ -159,11 +168,8 @@ defmodule AshPromotion.Fpga.Wire do
              Enum.map(image.outcomes, &encode_entry/1),
              rows
            ])}
-        end
     end
   end
-
-  def encode_image(_other), do: {:error, {:bad_image, :not_a_wire_struct}}
 
   @doc "Decodes wire v1 image bytes; rows come back in ascending priority order."
   @spec decode_image(binary()) :: {:ok, t()} | {:error, {:bad_image, term()}}
@@ -205,34 +211,35 @@ defmodule AshPromotion.Fpga.Wire do
   def encode_packet(%__MODULE__{} = image, payload) when is_map(payload) do
     with :ok <- packet_fits_validity_word(image),
          :ok <- check_payload_keys(image, payload) do
-      offsets = bit_offsets(image)
-      normalized = normalize_payload(payload)
-
-      {valid_bits, value_bits} =
-        Enum.reduce(image.fields, {0, 0}, fn field, {valid, values} ->
-          case Map.get(normalized, field.name) do
-            nil ->
-              {valid, values}
-
-            value ->
-              case field_bits(image, field, value) do
-                {:ok, bits} ->
-                  {valid ||| 1 <<< field.valid_index,
-                   values + (bits <<< Map.fetch!(offsets, field.index))}
-
-                {:error, _} = error ->
-                  throw(error)
-              end
-          end
-        end)
+      {valid_bits, value_bits} = pack_fields(image, normalize_payload(payload))
 
       {:ok, [valid_bits | to_words(value_bits, ceil(total_bits(image) / 32))]}
     end
-  catch
-    {:error, _} = error -> error
   end
 
   def encode_packet(_image, _payload), do: {:error, :payload_not_a_map}
+
+  defp pack_fields(image, normalized) do
+    offsets = bit_offsets(image)
+
+    Enum.reduce(image.fields, {0, 0}, fn field, {valid, values} ->
+      case Map.get(normalized, field.name) do
+        nil -> {valid, values}
+        value -> place_field(image, offsets, field, value, valid, values)
+      end
+    end)
+  end
+
+  defp place_field(image, offsets, field, value, valid, values) do
+    case field_bits(image, field, value) do
+      {:ok, bits} ->
+        {valid ||| 1 <<< field.valid_index,
+         values + (bits <<< Map.fetch!(offsets, field.index))}
+
+      {:error, _} = error ->
+        throw(error)
+    end
+  end
 
   @doc "The packet words for a payload where every field is invalid."
   @spec all_invalid_words(t()) :: [non_neg_integer()]
@@ -255,42 +262,41 @@ defmodule AshPromotion.Fpga.Wire do
       {:error, {:bad_packet_words, expected, length(words)}}
     else
       [valid_bits | value_words] = words
-      value_bits = from_words(value_words)
-      offsets = bit_offsets(image)
       rows = sorted_rows(image)
-
-      row_statuses =
-        Enum.map(rows, fn row ->
-          statuses =
-            Enum.map(
-              row.comparators,
-              &comparator_status(image, valid_bits, value_bits, offsets, &1)
-            )
-
-          cond do
-            Enum.any?(statuses, &(&1 == false)) -> false
-            Enum.any?(statuses, &(&1 == :unknown)) -> :maybe
-            true -> :match
-          end
-        end)
-
-      first_match =
-        Enum.find_value(Enum.zip(rows, row_statuses), fn
-          {row, :match} -> row
-          _other -> nil
-        end)
+      row_statuses = row_statuses(image, rows, valid_bits, from_words(value_words))
+      match = first_match(rows, row_statuses)
 
       cond do
-        first_match != nil ->
-          {:ok, 0, first_match.outcome}
-
-        Enum.any?(row_statuses, &(&1 == :maybe)) ->
-          {:ok, 1, 0}
-
-        true ->
-          {:ok, 0, image.default_outcome}
+        match != nil -> {:ok, 0, match.outcome}
+        Enum.any?(row_statuses, &(&1 == :maybe)) -> {:ok, 1, 0}
+        true -> {:ok, 0, image.default_outcome}
       end
     end
+  end
+
+  defp row_statuses(image, rows, valid_bits, value_bits) do
+    offsets = bit_offsets(image)
+
+    Enum.map(rows, fn row ->
+      statuses =
+        Enum.map(
+          row.comparators,
+          &comparator_status(image, valid_bits, value_bits, offsets, &1)
+        )
+
+      cond do
+        Enum.any?(statuses, &(&1 == false)) -> false
+        Enum.any?(statuses, &(&1 == :unknown)) -> :maybe
+        true -> :match
+      end
+    end)
+  end
+
+  defp first_match(rows, row_statuses) do
+    Enum.find_value(Enum.zip(rows, row_statuses), fn
+      {row, :match} -> row
+      _other -> nil
+    end)
   end
 
   def eval_image(_image, _words), do: {:error, :words_not_a_list}
@@ -351,33 +357,29 @@ defmodule AshPromotion.Fpga.Wire do
 
   defp check_rows(rows, n_fields, n_outcomes) do
     Enum.reduce_while(rows, :ok, fn row, :ok ->
-      bad =
-        cond do
-          row.outcome >= n_outcomes ->
-            {:outcome_out_of_range, row.outcome}
+      case row_problem(row, n_fields, n_outcomes) do
+        nil -> {:cont, :ok}
+        bad -> {:halt, {:error, {:bad_image, bad}}}
+      end
+    end)
+  end
 
-          length(row.comparators) > @max_row_comparators ->
-            {:too_many_comparators, row.priority}
+  defp row_problem(row, n_fields, n_outcomes) do
+    cond do
+      row.outcome >= n_outcomes -> {:outcome_out_of_range, row.outcome}
+      length(row.comparators) > @max_row_comparators -> {:too_many_comparators, row.priority}
+      true -> comparator_problem(row.comparators, n_fields)
+    end
+  end
 
-          true ->
-            Enum.find_value(row.comparators, fn {field_index, op, value} ->
-              cond do
-                field_index >= n_fields ->
-                  {:field_out_of_range, field_index}
-
-                op not in [@op_eq, @op_neq] ->
-                  {:bad_op, op}
-
-                not is_integer(value) or value < 0 or value >= 1 <<< 32 ->
-                  {:value_out_of_range, value}
-
-                true ->
-                  nil
-              end
-            end)
-        end
-
-      if bad, do: {:halt, {:error, {:bad_image, bad}}}, else: {:cont, :ok}
+  defp comparator_problem(comparators, n_fields) do
+    Enum.find_value(comparators, fn {field_index, op, value} ->
+      cond do
+        field_index >= n_fields -> {:field_out_of_range, field_index}
+        op not in [@op_eq, @op_neq] -> {:bad_op, op}
+        not is_integer(value) or value < 0 or value >= 1 <<< 32 -> {:value_out_of_range, value}
+        true -> nil
+      end
     end)
   end
 
@@ -554,36 +556,44 @@ defmodule AshPromotion.Fpga.Wire do
 
   defp field_bits(image, field, value) do
     case base_kind(field.kind) do
-      @kind_integer ->
-        cond do
-          not is_integer(value) or is_boolean(value) ->
-            {:error, {:bad_value_type, field.name, value}}
+      @kind_integer -> integer_bits(field, value)
+      @kind_boolean -> boolean_bits(field, value)
+      @kind_enum -> enum_bits(image, field, value)
+    end
+  end
 
-          value < -(1 <<< 31) or value > (1 <<< 31) - 1 ->
-            {:error, {:value_out_of_range, field.name, value}}
+  defp integer_bits(field, value) do
+    cond do
+      not is_integer(value) or is_boolean(value) ->
+        {:error, {:bad_value_type, field.name, value}}
 
-          true ->
-            {:ok, value &&& 0xFFFFFFFF}
-        end
+      value < -(1 <<< 31) or value > (1 <<< 31) - 1 ->
+        {:error, {:value_out_of_range, field.name, value}}
 
-      @kind_boolean ->
-        if is_boolean(value) do
-          {:ok, if(value, do: 1, else: 0)}
-        else
-          {:error, {:bad_value_type, field.name, value}}
-        end
+      true ->
+        {:ok, value &&& 0xFFFFFFFF}
+    end
+  end
 
-      @kind_enum ->
-        case enum_name(value) do
-          nil ->
-            {:error, {:bad_value_type, field.name, value}}
+  defp boolean_bits(field, value) do
+    if is_boolean(value) do
+      {:ok, if(value, do: 1, else: 0)}
+    else
+      {:error, {:bad_value_type, field.name, value}}
+    end
+  end
 
-          name ->
-            case Enum.find_index(image.symbols, &(&1 == name)) do
-              nil -> {:error, {:unknown_symbol, name, field.name}}
-              id -> {:ok, id &&& 0xFFFF}
-            end
-        end
+  defp enum_bits(image, field, value) do
+    case enum_name(value) do
+      nil -> {:error, {:bad_value_type, field.name, value}}
+      name -> symbol_id(image, field, name)
+    end
+  end
+
+  defp symbol_id(image, field, name) do
+    case Enum.find_index(image.symbols, &(&1 == name)) do
+      nil -> {:error, {:unknown_symbol, name, field.name}}
+      id -> {:ok, id &&& 0xFFFF}
     end
   end
 
