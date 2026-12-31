@@ -59,8 +59,18 @@ builder boots from the artifact's `ref` — `AshPromotion.Kind.Beam.Builder`, `c
 :ash_promotion, beam_builder:` — answered from that peer, cut over by `:code.load_binary/3`
 with the bytes retained in `AshPromotion.Kind.Beam.Binaries` for a peerless rollback, and
 released by `:code.soft_purge/1`, never `:code.purge/1`; a candidate whose module implements
-`code_change/3` is refused at prepare — the kind is for stateless function seams).
-Planned: `Projection`. A host may ship its own decoder module per candidate (`decoder`
+`code_change/3` is refused at prepare — the kind is for stateless function seams) and
+`AshPromotion.Kind.Projection` (a host-supplied `ash_events_projections` projector: prepare
+loads it and mirrors `Promotion.build_shadow!/1`'s own precondition, `evaluate/3` answers the
+family's serving state from `Promotion.serving/2` and its Registry row — a slot carrying this
+kind is an operations slot: which projection build serves, not a judgment — and `activate/2`
+drives `Promotion.promote/3` (or `rollback/2`) with the slot's current candidate as the live
+side, refusal tuples mapped through unchanged; release leaves "retire for real by omission"
+to the convention. No mix dependency: upstream the convention is split between the hex
+release and the projection fork, so the dep is host-supplied and every dispatch is
+load-guarded (`{:error, :ash_events_projections_not_loaded}`); the full delegation proof
+(real projectors through promote/rollback) runs where both deps coexist).
+A host may ship its own decoder module per candidate (`decoder`
 attribute); the default comes from `AshPromotion.Kind.for/1`.
 
 ## Dispatch

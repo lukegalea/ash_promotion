@@ -59,7 +59,8 @@ defmodule AshPromotion.Kind do
     rule: AshPromotion.Kind.Rule,
     model: AshPromotion.Kind.Model,
     beam: AshPromotion.Kind.Beam,
-    fpga: AshPromotion.Kind.Fpga
+    fpga: AshPromotion.Kind.Fpga,
+    projection: AshPromotion.Kind.Projection
   }
 
   @doc "The default decoder module for `kind`, or {:error, {:no_decoder, kind}}."

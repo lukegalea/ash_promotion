@@ -39,8 +39,11 @@ defmodule AshPromotion.MixProject do
       {:jcs, "~> 0.2"},
       # Optional integrations. A host that instantiates the fragments without
       # them compiles and tests with none of these loaded. The Projection
-      # decoder adds its integration when it lands (W2d) — the Beam decoder
-      # needs none (its bits are OTP), and the Device decoders are in-package.
+      # decoder carries none: its `ash_events_projections` is host-supplied
+      # (upstream the convention is split between the hex release and the
+      # projection fork, so one app cannot carry both) and every dispatch is
+      # load-guarded — the Beam decoder needs none (its bits are OTP), and
+      # the Device decoders are in-package.
       # A parent may not narrow a child's :only, so each arrives with the
       # constraint its dependency declares.
       {:ash_rules, github: "lukegalea/ash_rules", optional: true},
