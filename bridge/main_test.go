@@ -26,7 +26,7 @@ func newNullEngine() *engine {
 // mirroring the Wire.encode_image layout (header 14, entries 16, rows
 // 4 + 12*n).
 func minimalImage() []byte {
-	img := make([]byte, 0, 34)
+	img := make([]byte, 0, 50)
 	img = append(img, 'A', 'P', 'T', 'I') // magic
 	img = append(img, 1)                  // version
 	img = append(img, 1)                  // n_fields
@@ -36,7 +36,7 @@ func minimalImage() []byte {
 	img = append(img, 0)                  // default_outcome
 	img = append(img, 0, 0)               // reserved
 
-	// field entry: name_len, name, width::16, kind, valid_index::16, pad to 16
+	// one field entry: name_len, name, width::16, kind, valid_index::16, pad
 	name := []byte("flag")
 	entry := append([]byte{byte(len(name))}, name...)
 	entry = append(entry, 0, 1, 0x01, 0, 0) // width=1, kind=1 (boolean), valid_index=0
@@ -45,8 +45,13 @@ func minimalImage() []byte {
 	}
 	img = append(img, entry...)
 
-	// row header: priority::16, outcome, n comparators
-	img = append(img, 0, 0, 0, 0)
+	// one outcome entry ("routine"), padded to 16 like the field entry
+	out := []byte("routine")
+	outEntry := append([]byte{byte(len(out))}, out...)
+	for len(outEntry) < 16 {
+		outEntry = append(outEntry, 0)
+	}
+	img = append(img, outEntry...)
 	return img
 }
 
