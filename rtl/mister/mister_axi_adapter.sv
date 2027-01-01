@@ -59,6 +59,7 @@ module mister_axi_adapter #(
     output logic [31:0] axi_rdata,
     output logic [1:0]  axi_rresp,
     output logic        axi_rvalid,
+    output logic        axi_rlast,
     input  wire         axi_rready,
 
     // Avalon-MM slave (the engine's interface)
@@ -120,6 +121,9 @@ module mister_axi_adapter #(
   assign axi_bvalid   = b_pending;
   assign axi_rresp    = r_err ? AXI_SLVERR : AXI_OKAY;
   assign axi_rvalid   = r_pending;
+  // single-beat reads only: the one beat carries RLAST, or the HPS master
+  // (a full AXI master: arlen/arsize/rlast) waits forever for the burst end.
+  assign axi_rlast    = r_pending;
   assign axi_rdata    = rdata_q;
 
   // readdatavalid lands exactly one clock after the avm_read pulse
