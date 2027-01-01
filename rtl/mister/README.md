@@ -30,6 +30,7 @@ clock (the natural programming for this bridge on the DE10-Nano):
 | load-abort window | 128 clocks = 2.56 µs without a stream word |
 | stream pace bound | ≤ 1 word per 4 clocks = 80 ns apart (an AXI-Lite write through the bridge is far slower; the pace holds by construction) |
 | image load wall time | ~26k bytes ≈ 0.52 ms of parse time, dominated by the word stream |
+| evaluation wall time | worst ~5k clocks ≈ 100 µs at the wire-v1 cap (the scan fetches each row header and streams comparators at one per two clocks through M10K's synchronous reads); the daemon polls CMD busy — never a fixed delay |
 
 No CDC anywhere: the adapter, the engine and the bridge master share `clk`.
 The exact PLL/bridge wiring is owner-side (the template's `h2f_user0_clk`
@@ -62,27 +63,36 @@ The image-stream protocol, load commit semantics and the release/activate
 refusal rules are the W6a contract — `rtl/table_engine.sv`'s header is the
 specification; nothing here re-interprets it.
 
-## Bank sizing — the arithmetic
+## Bank sizing — the arithmetic, and the measured fit
 
 The engine is instantiated at the wire-v1 image cap it enforces at load
 (n_fields ≤ 32, packed field bits ≤ 480, n_rows ≤ 256, comparators per row
 ≤ 8), with **two banks × two ping-pong slots** each (a load streams into the
 inactive slot and commits by pointer flip, so a refused load never touches
-the image being served). The on-chip memory the image state needs:
+the image being served). The image state lives in three **true M10K
+memories** — one write port (the load parser), one clocked read port (the
+scan engine; M10K has synchronous reads only, which is what makes the scan
+multi-cycle):
 
-| Array | Shape | Bits |
-|---|---|---|
-| comparator store `comp_mem` | 4 slots × 256 rows × 8 comps × 38 b | 311,296 |
-| row headers `row_hdr` | 4 slots × 256 × 23 b (outcome 8, n 4, comp_base 11) | 23,552 |
-| field table `fields_mem` | 4 slots × 32 fields × 19 b | 2,432 |
-| packet buffer `pkt_mem` | 16 words × 32 b | 512 |
-| completion trace | 64 × 2 words × 32 b | 4,096 |
-| byte fifo + device regs | bfifo 16×8 b, tick/epoch/gen/dropped/in-flight/sel | ~200 |
-| **total** | | **≈ 342 Kib ≈ 41.8 KiB** |
+| Array | Shape | Bits | Measured on Quartus 17.0.2 |
+|---|---|---|---|
+| comparator store `comp_mem` | 4 slots × 256 rows × 8 comps × 38 b | 311,296 | 38 M10K — `comp_mem_rtl_0`, 8192×38 simple dual port |
+| row headers `row_hdr` | 4 slots × 256 × 23 b (outcome 8, n 4, comp_base 11) | 23,552 | 3 M10K — `row_hdr_rtl_0`, 1024×23 |
+| field table `fields_mem` | 4 slots × 32 fields × 19 b | 2,432 | 1 M10K — `fields_mem_rtl_0`, 128×19 |
+| packet buffer `pkt_mem` | 16 words × 32 b | 512 | registers |
+| completion trace | 64 × 2 words × 32 b | 4,096 | registers (the constant-zero result-word bits are pruned; every live bit survives the fit) |
+| byte fifo + device regs | bfifo 16×8 b, `slot_nrows`/`slot_default` (registers by size), tick/epoch/gen/dropped/in-flight/sel | ~200 | registers |
+| **engine total** | | **≈ 342 Kib ≈ 41.8 KiB** | **42 M10K + ~6 k registers** |
 
-Against the 5CSEBA6's 270 M10K blocks (10,240 b each, ≈ 2.7 Mib) this is an
-order of magnitude of headroom; Quartus maps the arrays it can to M10K and
-the exact count is a synthesis result — claimed nowhere in this repository.
+Measured fit of the whole core — engine, template framework and the
+lightweight-bridge atom — on Quartus Prime Lite 17.0.2, device
+5CSEBA6U23I7 (`overlay/quartus/build.sh project`, first converged build of
+the clocked-read engine, 2027-01-01): **9,145 / 41,910 ALMs (22 %),
+15,590 registers, 99 / 553 M10K (18 %), 721,662 / 5,662,720 block memory
+bits (13 %), 0 errors at every stage, 241 s wall** —
+`mister_table_engine.rbf` 2 685 784 B, sha256 `34af2f61…d3503b`. The device
+carries 553 M10K blocks (5,662,720 b): an order of magnitude above what the
+engine's tables use.
 
 For comparison, one wire-v1 **image** at the cap is
 `14 B header + 32 × 16 B field entries + (symbols + outcomes) × 16 B +
