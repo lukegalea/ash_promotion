@@ -1,11 +1,13 @@
-# Bounded proofs for table_engine (wave W6a). Mode bmc: every assert in the
-# `FORMAL` block is checked up to `depth` — reported as `Bounded`, never as
-# an unconstrained proof. The properties:
+# Bounded proofs for table_engine (wave W6a; re-checked for the W6b-synth
+# clocked read path). Mode bmc: every assert in the `FORMAL` block is checked
+# up to `depth` — reported as `Bounded`, never as an unconstrained proof. The
+# properties (state encoding changed with the staged-BRAM scan; the names did
+# not):
 #
 #   a_inflight{0,1}_nonunderflow  a bank's in-flight counter never decrements
 #                                 below zero (the only decrement path is a
-#                                 scan completion, which presupposes the
-#                                 matching increment)
+#                                 scan completion at S_DONE, which
+#                                 presupposes the matching increment)
 #   b_release*_gates_unload       a bank's loaded image only ever goes away
 #                                 through an unrefused release — a refused
 #                                 release (in flight, or mid-load) leaves the
@@ -14,18 +16,21 @@
 #                                 ring has a free slot — it never overwrites
 #                                 an unread entry
 #
-# Depth 64 is well past a full minimal-image load (header + one field entry +
-# one outcome entry = 46 bytes), an accepted evaluate and a completion, so
-# every property group is genuinely exercised within the bound.
+# Depth 120 covers a full minimal-image load (header + one field entry + one
+# outcome entry = 48 bytes, one byte per clock), an accepted evaluate and a
+# completion of the reduced-geometry scan (8 rows x 2 comparators: one row
+# header fetch + one comparator-per-two-clocks + a verdict = ~6 clocks/row),
+# so every property group is genuinely exercised within the bound — the
+# clocked read path made scans multi-cycle, so the old depth-64 bound no
+# longer reached a full-geometry scan.
 #
-# The table geometry is reduced via chparam (8 rows x 2 comparators, trace 8):
-# the proved properties are counter/pointer invariants independent of
-# geometry, and the full-geometry design is covered by lint and the cocotb
-# testbench.
+# The table geometry is reduced via chparam: the proved properties are
+# counter/pointer invariants independent of geometry, and the full-geometry
+# design is covered by lint and the cocotb testbench.
 
 [options]
 mode bmc
-depth 64
+depth 120
 
 [engines]
 smtbmc z3

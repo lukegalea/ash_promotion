@@ -1,6 +1,34 @@
 `timescale 1ns/1ps
 `default_nettype none
 
+// ----------------------------------------------------------------------------
+// Simulation / formal fence. Quartus 17.0.2 defines none of the macros below
+// (verified on the pinned toolchain: even `SYNTHESIS` is undefined for this
+// file), so code fenced out of `TABLE_ENGINE_SIM` never reaches the synthesis
+// elaborator — that is what keeps the deterministic-memory `initial` block
+// (Error 10106: initial loops are capped at 5000 iterations, and there is no
+// QSF setting for the cap) out of the board build. Each tool defines its own
+// marker:
+//
+//   VERILATOR   every Verilator compile (lint and cocotb)
+//   COCOTB_SIM  cocotb's compile of the DUT, any simulator
+//   IVERILOG    every Icarus compile (the -g2012 lint parse)
+//   FORMAL      yosys `read -formal` (rtl/formal/table_engine.sby)
+//   SYNTHESIS   yosys `synth` — excluded above it, so non-Quartus synthesis
+//               runs are fenced too
+// ----------------------------------------------------------------------------
+`ifndef SYNTHESIS
+  `ifdef VERILATOR
+    `define TABLE_ENGINE_SIM
+  `elsif COCOTB_SIM
+    `define TABLE_ENGINE_SIM
+  `elsif IVERILOG
+    `define TABLE_ENGINE_SIM
+  `elsif FORMAL
+    `define TABLE_ENGINE_SIM
+  `endif
+`endif
+
 // ============================================================================
 // table_engine — the wire-v1 table engine in RTL (programme wave W6a).
 //
@@ -54,18 +82,31 @@
 // ignored. While a bank is mid-load, evaluates against it are refused and
 // releases of it are refused.
 //
-// Evaluation: rows are scanned in image (priority) order; the per-row
-// comparator logic is combinational — valid fields compare packed bits
-// against the comparator value (eq/neq), an invalid field is *unknown* when
-// its kind carries the 0x80 flag, else absence behaves per
-// `AshRules.Facts.absence/2` as `missing: :false` (a boolean compared to 0
-// matches on eq; any other absent field answers eq=false / neq=true). A row
-// matches iff no comparator is false; it is *maybe* when none is false and
-// some are unknown. First match answers its outcome code, else any maybe
-// answers status 1 (value 0), else the image's default outcome answers.
-// One result per evaluate command: accepted commands scan (in-flight +1 on
-// the target bank until the completion is written); refused commands answer
-// status 2 immediately and count in DROPPED.
+// Evaluation: rows are scanned in image (priority) order; the per-comparator
+// verdict logic is combinational — valid fields compare packed bits against
+// the comparator value (eq/neq), an invalid field is *unknown* when its kind
+// carries the 0x80 flag, else absence behaves per `AshRules.Facts.absence/2`
+// as `missing: :false` (a boolean compared to 0 matches on eq; any other
+// absent field answers eq=false / neq=true). A row matches iff no comparator
+// is false; it is *maybe* when none is false and some are unknown. First
+// match answers its outcome code, else any maybe answers status 1 (value 0),
+// else the image's default outcome answers.
+//
+// The scan is multi-cycle and the table memories are true M10K: the row
+// headers, comparators and field entries live in single-write-port /
+// single-read-port BRAM whose reads are synchronous (Quartus 17.0.2 cannot
+// map an asynchronous read onto M10K — Info 276007 "uninferred due to
+// asynchronous read logic" — and the registers fallback is Error 276003, a
+// device overflow). The scan therefore stages each read one clock ahead of
+// its use: fetch the row header, then stream the row's comparators at one
+// comparator per two clocks (comparator read, then the field entry it
+// names), accumulating the three-valued verdict per row. Worst case at the
+// wire-v1 cap is ~5 k clocks per evaluation (~100 µs at 50 MHz) — the
+// bridge polls CMD busy, the documented Device.Sim pattern. RESULT, TICK
+// and the completion trace update at completion. One result per evaluate
+// command: accepted commands scan (in-flight +1 on the target bank until
+// the completion is written); refused commands answer status 2 immediately
+// and count in DROPPED.
 //
 // Bounds this implementation enforces at load (violations refuse the image):
 // n_fields 1..32, total packed field bits <= 480 (15 value words, one
@@ -122,11 +163,13 @@ module table_engine #(
   localparam logic [3:0] LD_DONE    = 4'd7;   // one-cycle commit state
   localparam logic [3:0] LD_FAIL    = 4'd8;   // one-cycle refusal state
 
-  localparam logic [2:0] S_IDLE    = 3'd0;
-  localparam logic [2:0] S_HDR     = 3'd1;
-  localparam logic [2:0] S_COMP    = 3'd2;
-  localparam logic [2:0] S_VERDICT = 3'd3;
-  localparam logic [2:0] S_DONE    = 3'd4;
+  localparam logic [2:0] S_IDLE     = 3'd0;
+  localparam logic [2:0] S_HDR_REQ  = 3'd1;   // stage row_hdr read address
+  localparam logic [2:0] S_HDR_USE  = 3'd2;   // row header read data valid
+  localparam logic [2:0] S_CMP_RD   = 3'd3;   // comparator read data valid
+  localparam logic [2:0] S_CMP_EVAL = 3'd4;   // its field entry valid: evaluate
+  localparam logic [2:0] S_VERDICT  = 3'd5;
+  localparam logic [2:0] S_DONE     = 3'd6;
 
   localparam logic [1:0] CMP_FALSE   = 2'd0;
   localparam logic [1:0] CMP_TRUE    = 2'd1;
@@ -286,21 +329,82 @@ module table_engine #(
   wire rel_ok = wr_rel && ((rel_bank ? in_flight1 : in_flight0) == 8'd0) &&
                 !(rel_bank ? load_busy1 : load_busy0);
 
-  // current comparator under evaluation (combinational three-valued logic).
-  // comp_base + comp_j is bounded by 2047 (256 rows x 8 comparators), so the
-  // 13-bit index below never leaves the array.
-  wire [12:0] scan_cidx = {scan_bank, scan_as, comp_base_s + {7'b0, comp_j}};
-  wire [37:0] cur_comp  = comp_mem[scan_cidx];
-  wire        c_opb     = cur_comp[32];
-  wire [31:0] c_val     = cur_comp[31:0];
+  // --- table memory ports -------------------------------------------------------
+  // The three table memories infer as Cyclone V M10K: one write port fed by
+  // the load parser, one read port fed by the scan engine, both clocked —
+  // the port shape M10K requires (an asynchronous read leaves them
+  // uninferred, Info 276007, and the registers fallback overflows the
+  // device, Error 276003). Read data arrives one clock after its address is
+  // staged; the scan FSM below spends that cycle fetching and never reaches
+  // into an array combinationally.
+  //
+  // Load-parser write ports. Each enable is exactly the parser's own
+  // success-branch guard: a malformed entry leaves memory untouched (the
+  // bank keeps serving its previous image). f_base/f_exp_width/f_off_next
+  // are the field-kind width checks those guards use.
+  wire [1:0]  f_base      = f_kind[1:0];
+  wire [16:0] f_exp_width = (f_base == 2'd0) ? 17'd32
+                            : (f_base == 2'd1) ? 17'd1 : 17'd16;
+  wire [10:0] f_off_next  = {2'b0, p_offset} + f_exp_width[10:0];
 
-  wire [18:0] frent  = fields_mem[{scan_bank, scan_as, cur_comp[37:33]}];
-  wire [8:0]  f_off  = frent[18:10];
-  wire [1:0]  f_wsel = frent[9:8];
-  wire [4:0]  f_vidx = frent[7:3];
-  wire        f_mflg = frent[2];
-  wire [1:0]  scan_kind = frent[1:0];
+  wire fields_we = ld_consume && (load_state == LD_FIELD) && (fb == 4'd15) &&
+                   !f_bad && (f_base <= 2'd2) &&
+                   (f_width == f_exp_width[15:0]) && (f_vindex < 16'd32) &&
+                   (f_off_next <= {1'b0, B_MAX_BITS});
+  wire [6:0]  fields_waddr = {load_bank, pend_slot, f_idx[4:0]};
+  wire [18:0] fields_wdata = {p_offset[8:0], f_base, f_vindex[4:0], f_kind[7],
+                              f_base};
 
+  wire comp_we = ld_consume && (load_state == LD_COMP) && (cb == 4'd11) &&
+                 !c_bad && (c_field < {8'b0, p_n_fields}) && (c_op <= 8'd1);
+  wire [12:0] comp_waddr = {load_bank, pend_slot,
+                            comp_base + {7'b0, c_i[3:0]}};
+  wire [37:0] comp_wdata = {c_field[4:0], c_op[0], c_value};
+
+  wire rowhdr_empty = ld_consume && (load_state == LD_ROWHDR) &&
+                      (rh_b == 2'd3) &&
+                      !(cur_byte > B_MAX_COMPS || (r_outcome >= p_n_outcomes)) &&
+                      (cur_byte == 8'd0);
+  wire rowhdr_full  = comp_we && ({4'b0, c_i} + 8'd1 == r_n);
+  wire        rowhdr_we    = rowhdr_empty || rowhdr_full;
+  wire [9:0]  rowhdr_waddr = {load_bank, pend_slot, r_idx[7:0]};
+  wire [22:0] rowhdr_wdata = {r_outcome, rowhdr_empty ? 4'd0 : r_n[3:0],
+                              comp_base};
+
+  // scan-engine read ports: the address is staged one cycle ahead of use
+  reg [6:0]  fields_raddr;
+  reg [18:0] fields_rdata;
+  reg [9:0]  rowhdr_raddr;
+  reg [22:0] rowhdr_rdata;
+  reg [12:0] comp_raddr;
+  reg [37:0] comp_rdata;
+  reg [37:0] cmp_q;      // the comparator whose field entry is being fetched
+
+  always_ff @(posedge clk) begin
+    if (fields_we) fields_mem[fields_waddr] <= fields_wdata;
+    fields_rdata <= fields_mem[fields_raddr];
+  end
+
+  always_ff @(posedge clk) begin
+    if (rowhdr_we) row_hdr[rowhdr_waddr] <= rowhdr_wdata;
+    rowhdr_rdata <= row_hdr[rowhdr_raddr];
+  end
+
+  always_ff @(posedge clk) begin
+    if (comp_we) comp_mem[comp_waddr] <= comp_wdata;
+    comp_rdata <= comp_mem[comp_raddr];
+  end
+
+  // the comparator under evaluation was latched off comp_rdata while its
+  // field entry was fetched; the three-valued verdict logic below is
+  // combinational over registers only
+  wire        c_opb     = cmp_q[32];
+  wire [31:0] c_val     = cmp_q[31:0];
+  wire [8:0]  f_off     = fields_rdata[18:10];
+  wire [1:0]  f_wsel    = fields_rdata[9:8];
+  wire [4:0]  f_vidx    = fields_rdata[7:3];
+  wire        f_mflg    = fields_rdata[2];
+  wire [1:0]  scan_kind = fields_rdata[1:0];
 
   wire        f_valid = pkt_mem[0][f_vidx];
   wire [31:0] w_ext =
@@ -326,14 +430,6 @@ module table_engine #(
     end
   end
 
-
-
-  wire [9:0] scan_ridx = {scan_bank, scan_as, row_idx[7:0]};
-  wire [22:0] rh       = row_hdr[scan_ridx];
-  wire [7:0]  rh_out   = rh[22:15];
-  wire [3:0]  rh_n     = rh[14:11];
-  wire [10:0] rh_base  = rh[10:0];
-
   // result word for the scan in flight (sampled at S_DONE)
   wire [31:0] scan_res_word = matched
       ? {22'b0, matched_out, 2'b00}
@@ -352,16 +448,20 @@ module table_engine #(
   wire trace_pop     = in_trace && !t_ofs[0] && (t_ridx == {1'b0, trace_rd}) &&
                        (trace_count != 7'd0);
 
-  // --- expected width per field kind (during load) -------------------------------------
-  wire [1:0]  f_base      = f_kind[1:0];
-  wire [16:0] f_exp_width = (f_base == 2'd0) ? 17'd32
-                            : (f_base == 2'd1) ? 17'd1 : 17'd16;
-  wire [10:0] f_off_next  = {2'b0, p_offset} + f_exp_width[10:0];
 
-  integer pi, fi, ri, ci, ti, bi, si;
+  integer pi;
 
+`ifdef TABLE_ENGINE_SIM
   // deterministic array contents for simulation and the formal environment;
   // every live value is (re)established by reset or by the load protocol.
+  // Synthesis starts the memories unloaded instead: an unloaded bank cannot
+  // be evaluated (img_valid gates CMD), and every slot a scan can read was
+  // fully written by the load that committed it — the zeroing below is a
+  // 4-state sim/formal determinism aid only. Quartus 17.0.2 defines none of
+  // the fence macros and caps initial loops at 5000 iterations (Error 10106,
+  // no QSF setting for the cap), so it must never elaborate this block; see
+  // the fence at the top of the file.
+  integer fi, ri, ci, ti, bi, si;
   initial begin
     for (fi = 0; fi < 4*MAX_FIELDS; fi = fi + 1) fields_mem[fi] = 19'b0;
     for (ri = 0; ri < 4*MAX_ROWS; ri = ri + 1) row_hdr[ri] = 23'b0;
@@ -376,6 +476,7 @@ module table_engine #(
       slot_default[si] = 8'd0;
     end
   end
+`endif
 
   // ============================================================================
   // sequential logic
@@ -459,27 +560,58 @@ module table_engine #(
         row_idx <= 9'd0;
         matched <= 1'b0;
         any_maybe <= 1'b0;
-        scan_state <= S_HDR;
+        scan_state <= S_HDR_REQ;
         if (sel_bank) in_flight1 <= in_flight1 + 8'd1;
         else in_flight0 <= in_flight0 + 8'd1;
       end
 
-      // ---- scan engine -------------------------------------------------------------
+      // ---- scan engine: one staged BRAM read per state ---------------------------
+      // the row header is fetched, then the row's comparators stream at one
+      // comparator per two clocks: S_CMP_RD consumes the comparator read
+      // data, stages the field entry it names and prefetches the next
+      // comparator; S_CMP_EVAL evaluates from the field entry + the latched
+      // comparator. Read data for an address staged but never consumed (the
+      // prefetch past a row's last comparator, or the fetch for an empty
+      // row) is never latched into the verdict path.
       case (scan_state)
-        S_HDR: begin
-          n_cur <= rh_n;
-          comp_base_s <= rh_base;
-          row_out_l <= rh_out;
-          comp_j <= 4'd0;
-          acc_f <= 1'b0;
-          acc_u <= 1'b0;
-          scan_state <= (rh_n == 4'd0) ? S_VERDICT : S_COMP;
+        S_HDR_REQ: begin
+          rowhdr_raddr <= {scan_bank, scan_as, row_idx[7:0]};
+          scan_state   <= S_HDR_USE;
         end
-        S_COMP: begin
+        S_HDR_USE: begin
+          // rowhdr_rdata is this row's {outcome, n, comp_base}
+          n_cur       <= rowhdr_rdata[14:11];
+          comp_base_s <= rowhdr_rdata[10:0];
+          row_out_l   <= rowhdr_rdata[22:15];
+          comp_j      <= 4'd0;
+          acc_f       <= 1'b0;
+          acc_u       <= 1'b0;
+          if (rowhdr_rdata[14:11] == 4'd0) begin
+            // an empty row matches everything: straight to the verdict
+            scan_state <= S_VERDICT;
+          end else begin
+            comp_raddr <= {scan_bank, scan_as, rowhdr_rdata[10:0]};
+            scan_state <= S_CMP_RD;
+          end
+        end
+        S_CMP_RD: begin
+          // comp_rdata is comparator comp_base_s + comp_j
+          cmp_q        <= comp_rdata;
+          fields_raddr <= {scan_bank, scan_as, comp_rdata[37:33]};
+          comp_raddr   <= {scan_bank, scan_as,
+                           comp_base_s + {7'b0, comp_j} + 11'd1};
+          scan_state   <= S_CMP_EVAL;
+        end
+        S_CMP_EVAL: begin
+          // fields_rdata + cmp_q: the three-valued compare, accumulated
           acc_f <= acc_f || (cmp_st == CMP_FALSE);
           acc_u <= acc_u || (cmp_st == CMP_UNKNOWN);
-          if (comp_j == n_cur - 4'd1) scan_state <= S_VERDICT;
-          else comp_j <= comp_j + 4'd1;
+          if (comp_j == n_cur - 4'd1) begin
+            scan_state <= S_VERDICT;
+          end else begin
+            comp_j     <= comp_j + 4'd1;
+            scan_state <= S_CMP_RD;
+          end
         end
         S_VERDICT: begin
           if (!acc_f && !acc_u && !matched) begin
@@ -491,8 +623,8 @@ module table_engine #(
           if (row_idx + 9'd1 >= s_nrows) begin
             scan_state <= S_DONE;
           end else begin
-            row_idx <= row_idx + 9'd1;
-            scan_state <= S_HDR;
+            row_idx    <= row_idx + 9'd1;
+            scan_state <= S_HDR_REQ;
           end
         end
         S_DONE: begin
@@ -605,8 +737,6 @@ module table_engine #(
                   (f_vindex >= 16'd32) || (f_off_next > {1'b0, B_MAX_BITS})) begin
                 load_state <= LD_FAIL;
               end else begin
-                fields_mem[{load_bank, pend_slot, f_idx[4:0]}] <=
-                    {p_offset[8:0], f_base, f_vindex[4:0], f_kind[7], f_base};
                 p_offset <= f_off_next[8:0];
                 f_idx <= f_idx + 6'd1;
                 if ({2'b0, f_idx} + 8'd1 == p_n_fields) begin
@@ -670,8 +800,6 @@ module table_engine #(
                 load_state <= LD_FAIL;
               end else if (cur_byte == 8'd0) begin
                 // an empty row matches everything: store and advance
-                row_hdr[{load_bank, pend_slot, r_idx[7:0]}] <=
-                    {r_outcome, 4'd0, comp_base};
                 r_idx <= r_idx + 9'd1;
                 rh_b <= 2'd0;
                 if (r_idx + 9'd1 >= {1'b0, p_n_rows[8:0]}) begin
@@ -707,13 +835,9 @@ module table_engine #(
               if (c_bad || (c_field >= {8'b0, p_n_fields}) || (c_op > 8'd1)) begin
                 load_state <= LD_FAIL;
               end else begin
-                comp_mem[{load_bank, pend_slot, comp_base + {7'b0, c_i[3:0]}}] <=
-                    {c_field[4:0], c_op[0], c_value};
                 c_i <= c_i + 4'd1;
                 if ({4'b0, c_i} + 8'd1 == r_n) begin
                   // row complete
-                  row_hdr[{load_bank, pend_slot, r_idx[7:0]}] <=
-                      {r_outcome, r_n[3:0], comp_base};
                   comp_base <= comp_base + {7'b0, r_n[3:0]};
                   r_idx <= r_idx + 9'd1;
                   if (r_idx + 9'd1 >= {1'b0, p_n_rows[8:0]}) begin
