@@ -163,6 +163,28 @@ defmodule AshPromotion.ShadowRunTest do
       assert run.gate == :fail
       assert "agreed: 0 of the 1 required" in run.gate_reasons
     end
+
+    # Deliberate, and documented in the README: a new slot has no history, and
+    # its first candidate has to be promotable.
+    test "an empty journal passes with nothing compared" do
+      {slot, _candidate} = promoted_slot("shadow-run.empty", %{"__unknown__" => true})
+
+      run = replay_rival(slot, %{"__unknown__" => true}, journal(0))
+
+      assert run.complete == true
+      assert run.counts["n"] == 0
+      assert run.gate == :pass
+    end
+
+    test "an empty journal fails once the acceptance states min_cases" do
+      {slot, _candidate} = promoted_slot("shadow-run.empty-min", %{"__unknown__" => true})
+
+      run =
+        replay_rival(slot, %{"__unknown__" => true}, journal(0), acceptance: %{"min_cases" => 1})
+
+      assert run.gate == :fail
+      assert "agreed: 0 of the 1 required" in run.gate_reasons
+    end
   end
 
   describe "the improves gate" do

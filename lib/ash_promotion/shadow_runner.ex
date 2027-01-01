@@ -20,6 +20,12 @@ defmodule AshPromotion.ShadowRunner do
   otherwise passes iff the held-out verdict recorded on the acceptance is met,
   every divergence class has the person's acknowledged review, and `min_cases`
   is met. Over a journal that holds rows, `min_cases` is never less than one.
+
+  An empty journal (the slot had no rows when the run was opened) has nothing to
+  compare, and an `:equivalent` run over it passes unless the acceptance states
+  `min_cases`. That is deliberate: it is how a new slot's first candidate is
+  promoted. The pass says nothing about the candidate's answers; `counts["n"]` is
+  `0`, and the person approving is the check.
   """
 
   alias AshPromotion.{Info, Packet}
