@@ -52,6 +52,7 @@ module mister_table_engine_top (
     output logic [31:0] axi_rdata,
     output logic [1:0]  axi_rresp,
     output logic        axi_rvalid,
+    output logic        axi_rlast,
     input  wire         axi_rready
 );
 
@@ -83,6 +84,7 @@ module mister_table_engine_top (
     .axi_rdata         (axi_rdata),
     .axi_rresp         (axi_rresp),
     .axi_rvalid        (axi_rvalid),
+    .axi_rlast         (axi_rlast),
     .axi_rready        (axi_rready),
     .avm_address       (avm_address),
     .avm_read          (avm_read),
