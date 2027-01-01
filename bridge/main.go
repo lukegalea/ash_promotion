@@ -353,6 +353,7 @@ type request struct {
 	Bank   *uint32  `json:"bank"`
 	Image  string   `json:"image"`
 	Packet []uint32 `json:"packet"`
+	Reg    *uint32  `json:"reg"`
 }
 
 type response struct {
@@ -403,6 +404,15 @@ func (e *engine) handle(req request) response {
 
 	switch req.Cmd {
 	case "hello":
+		resp.OK = true
+		return resp
+
+	case "peek":
+		if req.Reg == nil || *req.Reg > 0xFF {
+			return bad("bad_reg")
+		}
+		v := e.regs.read(*req.Reg)
+		resp.Value = &v
 		resp.OK = true
 		return resp
 
