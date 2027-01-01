@@ -97,16 +97,19 @@
 // single-read-port BRAM whose reads are synchronous (Quartus 17.0.2 cannot
 // map an asynchronous read onto M10K — Info 276007 "uninferred due to
 // asynchronous read logic" — and the registers fallback is Error 276003, a
-// device overflow). The scan therefore stages each read one clock ahead of
-// its use: fetch the row header, then stream the row's comparators at one
-// comparator per two clocks (comparator read, then the field entry it
-// names), accumulating the three-valued verdict per row. Worst case at the
-// wire-v1 cap is ~5 k clocks per evaluation (~100 µs at 50 MHz) — the
-// bridge polls CMD busy, the documented Device.Sim pattern. RESULT, TICK
-// and the completion trace update at completion. One result per evaluate
-// command: accepted commands scan (in-flight +1 on the target bank until
-// the completion is written); refused commands answer status 2 immediately
-// and count in DROPPED.
+// device overflow). The scan stages each read one full state ahead of its
+// use — the address becomes visible the cycle after the staging state, the
+// memory's registered read lands the cycle after that, so every consuming
+// state sits two states after its staging state: the row header first,
+// then the row's comparators at one comparator per three clocks (fetch,
+// settle, evaluate against the field entry the comparator names),
+// accumulating the three-valued verdict per row. Worst case at the wire-v1
+// cap is ~7 k clocks per evaluation (~145 µs at 50 MHz) — the bridge polls
+// CMD busy, the documented Device.Sim pattern. RESULT, TICK and the
+// completion trace update at completion. One result per evaluate command:
+// accepted commands scan (in-flight +1 on the target bank until the
+// completion is written); refused commands answer status 2 immediately and
+// count in DROPPED.
 //
 // Bounds this implementation enforces at load (violations refuse the image):
 // n_fields 1..32, total packed field bits <= 480 (15 value words, one
@@ -163,13 +166,15 @@ module table_engine #(
   localparam logic [3:0] LD_DONE    = 4'd7;   // one-cycle commit state
   localparam logic [3:0] LD_FAIL    = 4'd8;   // one-cycle refusal state
 
-  localparam logic [2:0] S_IDLE     = 3'd0;
-  localparam logic [2:0] S_HDR_REQ  = 3'd1;   // stage row_hdr read address
-  localparam logic [2:0] S_HDR_USE  = 3'd2;   // row header read data valid
-  localparam logic [2:0] S_CMP_RD   = 3'd3;   // comparator read data valid
-  localparam logic [2:0] S_CMP_EVAL = 3'd4;   // its field entry valid: evaluate
-  localparam logic [2:0] S_VERDICT  = 3'd5;
-  localparam logic [2:0] S_DONE     = 3'd6;
+  localparam logic [3:0] S_IDLE      = 4'd0;
+  localparam logic [3:0] S_HDR_WAIT  = 4'd1;   // staged row_hdr read settling
+  localparam logic [3:0] S_HDR_USE   = 4'd2;   // row header read data valid
+  localparam logic [3:0] S_CMP_FWAIT = 4'd3;   // staged comparator read settling
+  localparam logic [3:0] S_CMP_RD    = 4'd4;   // comparator read data valid
+  localparam logic [3:0] S_CMP_EWAIT = 4'd5;   // staged field-entry read settling
+  localparam logic [3:0] S_CMP_EVAL  = 4'd6;   // its field entry valid: evaluate
+  localparam logic [3:0] S_VERDICT   = 4'd7;
+  localparam logic [3:0] S_DONE      = 4'd8;
 
   localparam logic [1:0] CMP_FALSE   = 2'd0;
   localparam logic [1:0] CMP_TRUE    = 2'd1;
@@ -305,7 +310,7 @@ module table_engine #(
 
   // --- scan engine state ------------------------------------------------------------------------
   reg        busy;
-  reg [2:0]  scan_state;
+  reg [3:0]  scan_state;
   reg        scan_bank;
   reg        scan_as;                    // active slot scanned
   reg [8:0]  s_nrows;
@@ -516,6 +521,7 @@ module table_engine #(
       c_field <= 16'd0; c_value <= 32'd0; c_i <= 4'd0;
       busy <= 1'b0;
       scan_state <= S_IDLE;
+      rowhdr_raddr <= 10'd0; comp_raddr <= 13'd0; fields_raddr <= 7'd0;
       scan_bank <= 1'b0; scan_as <= 1'b0;
       s_nrows <= 9'd0; s_default <= 8'd0;
       row_idx <= 9'd0; comp_j <= 4'd0; n_cur <= 4'd0;
@@ -560,23 +566,26 @@ module table_engine #(
         row_idx <= 9'd0;
         matched <= 1'b0;
         any_maybe <= 1'b0;
-        scan_state <= S_HDR_REQ;
+        rowhdr_raddr <= {sel_bank, sel_as, 8'd0};   // row 0 header, consumed in S_HDR_USE
+        scan_state <= S_HDR_WAIT;
         if (sel_bank) in_flight1 <= in_flight1 + 8'd1;
         else in_flight0 <= in_flight0 + 8'd1;
       end
 
-      // ---- scan engine: one staged BRAM read per state ---------------------------
-      // the row header is fetched, then the row's comparators stream at one
-      // comparator per two clocks: S_CMP_RD consumes the comparator read
-      // data, stages the field entry it names and prefetches the next
-      // comparator; S_CMP_EVAL evaluates from the field entry + the latched
-      // comparator. Read data for an address staged but never consumed (the
-      // prefetch past a row's last comparator, or the fetch for an empty
-      // row) is never latched into the verdict path.
+      // ---- scan engine: staged BRAM reads, each consumed two states after ----
+      // its address is presented (the address is visible the cycle after the
+      // staging state; the memory's registered read lands the cycle after
+      // that). The row header is fetched first, then the row's comparators
+      // stream at one comparator per three clocks: S_CMP_RD latches the
+      // comparator read data, stages the field entry it names and prefetches
+      // the next comparator; S_CMP_EVAL evaluates from the field entry plus
+      // the latched comparator. Read data for an address staged but never
+      // consumed (the prefetch past a row's last comparator) is never
+      // latched into the verdict path.
       case (scan_state)
-        S_HDR_REQ: begin
-          rowhdr_raddr <= {scan_bank, scan_as, row_idx[7:0]};
-          scan_state   <= S_HDR_USE;
+        S_HDR_WAIT: begin
+          // rowhdr_raddr became visible this cycle; data lands next cycle
+          scan_state <= S_HDR_USE;
         end
         S_HDR_USE: begin
           // rowhdr_rdata is this row's {outcome, n, comp_base}
@@ -591,8 +600,12 @@ module table_engine #(
             scan_state <= S_VERDICT;
           end else begin
             comp_raddr <= {scan_bank, scan_as, rowhdr_rdata[10:0]};
-            scan_state <= S_CMP_RD;
+            scan_state <= S_CMP_FWAIT;
           end
+        end
+        S_CMP_FWAIT: begin
+          // staged comparator read settles; comp_rdata next cycle
+          scan_state <= S_CMP_RD;
         end
         S_CMP_RD: begin
           // comp_rdata is comparator comp_base_s + comp_j
@@ -600,7 +613,11 @@ module table_engine #(
           fields_raddr <= {scan_bank, scan_as, comp_rdata[37:33]};
           comp_raddr   <= {scan_bank, scan_as,
                            comp_base_s + {7'b0, comp_j} + 11'd1};
-          scan_state   <= S_CMP_EVAL;
+          scan_state   <= S_CMP_EWAIT;
+        end
+        S_CMP_EWAIT: begin
+          // staged field-entry read settles; fields_rdata next cycle
+          scan_state <= S_CMP_EVAL;
         end
         S_CMP_EVAL: begin
           // fields_rdata + cmp_q: the three-valued compare, accumulated
@@ -623,8 +640,9 @@ module table_engine #(
           if (row_idx + 9'd1 >= s_nrows) begin
             scan_state <= S_DONE;
           end else begin
-            row_idx    <= row_idx + 9'd1;
-            scan_state <= S_HDR_REQ;
+            row_idx      <= row_idx + 9'd1;
+            rowhdr_raddr <= {scan_bank, scan_as, row_idx[7:0] + 8'd1};
+            scan_state   <= S_HDR_WAIT;
           end
         end
         S_DONE: begin

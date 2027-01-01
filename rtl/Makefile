@@ -31,20 +31,30 @@ lint:
 	iverilog -g2012 -o sim_build/mister_top.iv \
 	  table_engine.sv mister/mister_axi_adapter.sv mister/mister_table_engine_top.sv
 
+# cocotb 1.9.2's Icarus flow writes results.xml but exits 0 even when tests
+# fail — nothing in its makefiles checks the statuses. The gate below is
+# what makes a failing run fail this make (and the CI job): every sim
+# target ends with it, so a red test can never read as a green step again.
+check_results = python3 -c "import xml.etree.ElementTree as ET; root = ET.parse('results.xml').getroot(); tests = list(root.iter('testcase')); failed = [t for t in tests if t.find('failure') is not None or t.find('error') is not None]; print('cocotb gate:', len(tests), 'tests,', len(failed), 'failed'); raise SystemExit(1 if (failed or not tests) else 0)"
+
 check: lint
 	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
 	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb
+	@$(check_results)
 	$(MAKE) mister
+	@$(check_results)
 
 replay:
 	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
 	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb TESTCASE=test_golden_replay
+	@$(check_results)
 
 mister:
 	@test -n "$(COCOTB_MK)" || { echo "cocotb not found (pip install cocotb)"; exit 1; }
 	$(MAKE) sim PYTHONPATH=$(CURDIR)/tb TOPLEVEL=mister_table_engine_top \
 	  MODULE=tb_mister_top SIM_BUILD=sim_build_mister \
 	  VERILOG_SOURCES="$(MISTER_SOURCES)"
+	@$(check_results)
 
 formal:
 	@if command -v sby >/dev/null 2>&1; then \
