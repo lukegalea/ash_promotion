@@ -82,6 +82,8 @@ module mister_axi_adapter #(
     step_word = a + inc;
   endfunction
 
+  localparam logic [1:0] R_IDLE = 2'd0, R_ISSUE = 2'd1, R_WAIT = 2'd2, R_RESP = 2'd3;
+  reg  [1:0]           r_state   = R_IDLE;
   // ---- write channel ---------------------------------------------------------
   reg                  aw_held   = 1'b0;
   reg  [11:0]          aw_id_q   = 12'd0;
@@ -92,7 +94,8 @@ module mister_axi_adapter #(
   reg                  bvalid_q  = 1'b0;
   reg  [11:0]          bid_q     = 12'd0;
 
-  assign axi_awready = !aw_held && !bvalid_q;
+  // strict ordering: a write is not accepted while a read transaction is in flight
+  assign axi_awready = !aw_held && !bvalid_q && (r_state == R_IDLE);
   assign axi_wready  = aw_held && !bvalid_q;
   wire aw_hs = axi_awvalid && axi_awready;
   wire w_hs  = axi_wvalid  && axi_wready;
@@ -125,8 +128,6 @@ module mister_axi_adapter #(
   end
 
   // ---- read channel ----------------------------------------------------------
-  localparam logic [1:0] R_IDLE = 2'd0, R_ISSUE = 2'd1, R_WAIT = 2'd2, R_RESP = 2'd3;
-  reg  [1:0]           r_state   = R_IDLE;
   reg  [11:0]          rid_q     = 12'd0;
   reg  [ADDR_BITS-1:0] r_word_q  = '0;
   reg  [3:0]           r_left    = 4'd0;
@@ -136,7 +137,8 @@ module mister_axi_adapter #(
   reg  [1:0]           r_resp_q  = AXI_OKAY;
   reg  [4:0]           r_waitcnt = 5'd0;
 
-  assign axi_arready = (r_state == R_IDLE);
+  // strict ordering: a read is not accepted while a write is held or its response is owed
+  assign axi_arready = (r_state == R_IDLE) && !aw_held && !bvalid_q;
   wire ar_hs = axi_arvalid && axi_arready;
   assign axi_rvalid = (r_state == R_RESP);
   assign axi_rlast  = (r_state == R_RESP) && (r_left == 4'd0);
