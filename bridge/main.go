@@ -249,12 +249,12 @@ func (e *engine) loadBaseImage(bank uint32, img []byte) (string, error) {
 		e.regs.write(regImageStream, word)
 		// pacing: the parser consumes one byte per clock (four clocks per
 		// word) and its 16-byte buffer silently drops a word that arrives
-		// while full (bcount > 12). On the board two /dev/mem stores can
-		// retire faster than that (2027-01-01: occasional corrupted loads),
-		// so round-trip a side-effect-free read after each word: the AXI
-		// read takes far more than four clocks and also orders the next
-		// store behind this one.
-		_ = e.regs.read(regCMD)
+		// while full (bcount > 12); a stream starved of words for 128 clocks
+		// aborts. On the board /dev/mem stores can retire faster than one
+		// word per four clocks (2027-01-01: occasional corrupted loads), so
+		// hold a ~300 ns gap between words: well over four clocks (80 ns)
+		// and well under the 2.56 us abort window.
+		spinUntil(time.Now().Add(300 * time.Nanosecond))
 	}
 	time.Sleep(time.Millisecond) // the drain window; see the doc comment
 	return "ok", nil
@@ -343,6 +343,11 @@ func (e *engine) release(bank uint32) error {
 	}
 	e.regs.write(regRelease, bank)
 	return nil
+}
+
+func spinUntil(t time.Time) {
+	for time.Now().Before(t) {
+	}
 }
 
 // --- the protocol ------------------------------------------------------------------
