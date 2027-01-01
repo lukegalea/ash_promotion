@@ -38,6 +38,7 @@ defmodule AshPromotion.Slot do
       # act on a guard breach, reopen on drift. Every slot, every five minutes.
       trigger :sweep_reading do
         action(:sweep_reading)
+        lock_for_update?(false)
         read_action(:read)
         queue(:ash_promotion_sweeps)
         scheduler_cron("*/5 * * * *")
@@ -52,6 +53,7 @@ defmodule AshPromotion.Slot do
       # never a failed job.
       trigger :sweep_purge do
         action(:sweep_purge)
+        lock_for_update?(false)
         read_action(:read)
         where(expr(not is_nil(retired_candidate_id)))
         queue(:ash_promotion_sweeps)
@@ -65,6 +67,7 @@ defmodule AshPromotion.Slot do
       # The journal cap sweep: trim the seam rows down to `journal.max_rows`.
       trigger :sweep_trim do
         action(:sweep_trim)
+        lock_for_update?(false)
         read_action(:read)
         queue(:ash_promotion_sweeps)
         scheduler_cron("*/10 * * * *")

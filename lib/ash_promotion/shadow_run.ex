@@ -28,6 +28,7 @@ defmodule AshPromotion.ShadowRun do
     triggers do
       trigger :run_shadow do
         action(:run_shadow)
+        lock_for_update?(false)
         read_action(:read)
         queue(:ash_promotion_shadow)
         scheduler_cron(false)
