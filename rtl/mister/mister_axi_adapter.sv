@@ -132,7 +132,7 @@ module mister_axi_adapter #(
   // engine is held in reset it answers nothing, so a read's bounded wait
   // completes with SLVERR instead of stalling. Writes dispatch to the engine
   // and complete immediately (Avalon-MM writes have no waitrequest).
-  localparam int unsigned RD_TIMEOUT = 5'd15;
+  localparam logic [4:0] RD_TIMEOUT = 5'd15;
   always_ff @(posedge clk) begin
     if (aw_hs) begin
       aw_held <= 1'b1;
