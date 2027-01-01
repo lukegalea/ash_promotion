@@ -87,12 +87,12 @@ multi-cycle):
 Measured fit of the whole core — engine, template framework and the
 lightweight-bridge atom — on Quartus Prime Lite 17.0.2, device
 5CSEBA6U23I7 (`overlay/quartus/build.sh project`, first converged build of
-the clocked-read engine, 2027-01-01): **9,145 / 41,910 ALMs (22 %),
-15,590 registers, 99 / 553 M10K (18 %), 721,662 / 5,662,720 block memory
-bits (13 %), 0 errors at every stage, 241 s wall** —
-`mister_table_engine.rbf` 2 685 784 B, sha256 `34af2f61…d3503b`. The device
-carries 553 M10K blocks (5,662,720 b): an order of magnitude above what the
-engine's tables use.
+the clocked-read engine, 2027-01-01): **9,185 / 41,910 ALMs (22 %),
+15,626 registers, 99 / 553 M10K (18 %), 721,662 / 5,662,720 block memory
+bits (13 %), 0 errors at every stage, 243 s wall** —
+`mister_table_engine.rbf` 2 710 124 B, sha256 `34a3320b…1b55bc2`. The
+device carries 553 M10K blocks (5,662,720 b): an order of magnitude above
+what the engine's tables use.
 
 For comparison, one wire-v1 **image** at the cap is
 `14 B header + 32 × 16 B field entries + (symbols + outcomes) × 16 B +
