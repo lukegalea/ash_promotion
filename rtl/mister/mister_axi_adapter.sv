@@ -73,16 +73,19 @@ module mister_axi_adapter #(
   localparam logic [1:0] AXI_OKAY = 2'd0;
 
   // --- latched request state ------------------------------------------------
-  reg        aw_held;                    // write address accepted, write not dispatched
-  reg        w_held;                     // write data accepted,   write not dispatched
-  reg        b_pending;                  // a write response is owed
-  reg        ar_held;                    // read address accepted, read not dispatched
-  reg        rd_active;                  // avm_read pulsed, readdatavalid expected next clock
-  reg        r_pending;                  // a read response is owed
-  reg [ADDR_BITS-1:0] waddr_q;
-  reg [ADDR_BITS-1:0] raddr_q;
-  reg [31:0] wdata_q;
-  reg [31:0] rdata_q;
+  reg        aw_held = 1'b0;                    // write address accepted, write not dispatched
+  reg        w_held = 1'b0;                     // write data accepted,   write not dispatched
+  reg        b_pending = 1'b0;                  // a write response is owed
+  reg        ar_held = 1'b0;                    // read address accepted, read not dispatched
+  reg        rd_active = 1'b0;                  // avm_read pulsed, readdatavalid expected next clock
+  reg        r_pending = 1'b0;                  // a read response is owed
+  reg [ADDR_BITS-1:0] waddr_q = '0;
+  reg [ADDR_BITS-1:0] raddr_q = '0;
+  reg [31:0] wdata_q = 32'd0;
+  reg [31:0] rdata_q = 32'd0;
+  reg        r_err = 1'b0;                      // read completed by timeout, not by the engine
+  reg        b_err = 1'b0;                      // write refused by a held-in-reset engine
+  reg [4:0]  rd_wait = 5'd0;                    // bounded wait for avm_readdatavalid
 
   // byte address inside the lightweight window -> engine word address
   wire [ADDR_BITS-1:0] aw_word = axi_awaddr[ADDR_BITS+1:2];
@@ -112,62 +115,69 @@ module mister_axi_adapter #(
   assign avm_read      = read_go;
   assign avm_writedata = wdata_q;
 
-  assign axi_bresp    = AXI_OKAY;
+  localparam logic [1:0] AXI_SLVERR = 2'b10;
+  assign axi_bresp    = b_err ? AXI_SLVERR : AXI_OKAY;
   assign axi_bvalid   = b_pending;
-  assign axi_rresp    = AXI_OKAY;
+  assign axi_rresp    = r_err ? AXI_SLVERR : AXI_OKAY;
   assign axi_rvalid   = r_pending;
   assign axi_rdata    = rdata_q;
 
   // readdatavalid lands exactly one clock after the avm_read pulse
   wire rd_done = rd_active && avm_readdatavalid;
 
+  // The adapter is never held in the framework's core reset: the AXI master
+  // (the HPS lightweight bridge) does not know our reset, so a held-in-reset
+  // adapter would leave every transfer unanswered and hang the CPU bus. All
+  // registers power up zero on the FPGA and the FSM keeps running; while the
+  // engine is held in reset it answers nothing, so a read's bounded wait
+  // completes with SLVERR instead of stalling. Writes dispatch to the engine
+  // and complete immediately (Avalon-MM writes have no waitrequest).
+  localparam int unsigned RD_TIMEOUT = 5'd15;
   always_ff @(posedge clk) begin
-    if (rst) begin
+    if (aw_hs) begin
+      aw_held <= 1'b1;
+      waddr_q <= aw_word;
+    end
+    if (w_hs) begin
+      w_held  <= 1'b1;
+      wdata_q <= axi_wdata;
+    end
+    if (ar_hs) begin
+      ar_held <= 1'b1;
+      raddr_q <= ar_word;
+    end
+    if (write_go) begin
       aw_held   <= 1'b0;
       w_held    <= 1'b0;
-      b_pending <= 1'b0;
+      b_pending <= 1'b1;
+      b_err     <= 1'b0;
+    end
+    if (read_go) begin
       ar_held   <= 1'b0;
-      rd_active <= 1'b0;
-      r_pending <= 1'b0;
-      waddr_q   <= '0;
-      raddr_q   <= '0;
-      wdata_q   <= '0;
-      rdata_q   <= '0;
-    end else begin
-      if (aw_hs) begin
-        aw_held <= 1'b1;
-        waddr_q <= aw_word;
-      end
-      if (w_hs) begin
-        w_held  <= 1'b1;
-        wdata_q <= axi_wdata;
-      end
-      if (ar_hs) begin
-        ar_held <= 1'b1;
-        raddr_q <= ar_word;
-      end
-
-      if (write_go) begin
-        aw_held   <= 1'b0;
-        w_held    <= 1'b0;
-        b_pending <= 1'b1;
-      end
-      if (read_go) begin
-        ar_held   <= 1'b0;
-        rd_active <= 1'b1;
-      end
-      if (rd_done) begin
+      rd_active <= 1'b1;
+      rd_wait   <= 5'd0;
+    end
+    if (rd_active && !avm_readdatavalid) begin
+      if (rd_wait == RD_TIMEOUT) begin
         rd_active <= 1'b0;
         r_pending <= 1'b1;
-        rdata_q   <= avm_readdata;
-      end
-      if (b_pending && axi_bready) begin
-        b_pending <= 1'b0;
-      end
-      if (r_pending && axi_rready) begin
-        r_pending <= 1'b0;
+        r_err     <= 1'b1;
+        rdata_q   <= 32'hFFFF_FFFF;
+      end else begin
+        rd_wait <= rd_wait + 5'd1;
       end
     end
+    if (rd_done) begin
+      rd_active <= 1'b0;
+      r_pending <= 1'b1;
+      r_err     <= 1'b0;
+      rdata_q   <= avm_readdata;
+    end
+    if (b_pending && axi_bready) begin
+      b_pending <= 1'b0;
+    end
+    if (r_pending && axi_rready) begin
+      r_pending <= 1'b0;
+    end
   end
-
 endmodule
