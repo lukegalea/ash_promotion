@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Fixed: a shadow run no longer passes on cases it did not compare. The `:equivalent` gate looked only at
+`diverge` and `agree`, so one agreeing case passed a candidate that errored on all the others. Now an
+errored case makes the run `:inconclusive`, an unknown where the current candidate answered fails it, and
+over a journal that holds rows at least one case must agree. An empty journal (a slot's first candidate)
+passes as before unless the acceptance states `min_cases`. `gate_reasons` says which applied. The
+`:improves` gate now reads the stored held-out verdict, a string once the candidate is reloaded.
+
+Fixed: a replay over more than one epoch reads every row. The range bounded `epoch` and `seq` apart,
+though `seq` starts again in each epoch, so rows were dropped; the count the run opened with was wrong in
+the same way, so the run still read as complete. `AshPromotion.SeamRange` is now the one definition,
+used by `build_shadow`, the replay, the freshness check and the `:range` action. **A run over several
+epochs recorded before this is refused at promote (`{:stale, :journal_changed}`) and has to be run
+again.** The freshness check also reads the rows in order, as the digest needs.
+
 The board-free W6b half: the DE10 fabric wrapper (`rtl/mister/` —
 `mister_table_engine_top.sv` at the wire-v1 image cap behind
 `mister_axi_adapter.sv`, the AXI-Lite → Avalon adapter for the Cyclone V

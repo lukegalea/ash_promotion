@@ -108,6 +108,135 @@ defmodule AshPromotion.ShadowRunTest do
     end
   end
 
+  describe "cases that were not compared" do
+    test "an errored case makes the run inconclusive, however many agree" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine", Jcs.encode(%{"q" => 2}) => "escalate"}
+      {slot, candidate} = promoted_slot("shadow-run.errored", answers)
+
+      answered_row(slot, candidate, 1, %{"q" => 1}, "routine")
+      answered_row(slot, candidate, 2, %{"q" => 2}, "escalate")
+
+      # No answer and no "__unknown__": the scripted decoder errors on q = 2.
+      run = replay_rival(slot, Map.take(answers, [Jcs.encode(%{"q" => 1})]), journal(2))
+
+      assert run.counts["agree"] == 1
+      assert run.counts["errored"] == 1
+      assert run.gate == :inconclusive
+      assert "errored: 1 (never compared)" in run.gate_reasons
+    end
+
+    test "a divergence still fails a run that also errored" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine", Jcs.encode(%{"q" => 2}) => "escalate"}
+      {slot, candidate} = promoted_slot("shadow-run.errored-diverged", answers)
+
+      answered_row(slot, candidate, 1, %{"q" => 1}, "routine")
+      answered_row(slot, candidate, 2, %{"q" => 2}, "escalate")
+
+      run = replay_rival(slot, %{Jcs.encode(%{"q" => 1}) => "review"}, journal(2))
+
+      assert run.gate == :fail
+    end
+
+    test "an unknown where the current candidate answered fails it" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine", Jcs.encode(%{"q" => 2}) => "escalate"}
+      {slot, candidate} = promoted_slot("shadow-run.unknown", answers)
+
+      answered_row(slot, candidate, 1, %{"q" => 1}, "routine")
+      answered_row(slot, candidate, 2, %{"q" => 2}, "escalate")
+
+      rival = %{Jcs.encode(%{"q" => 1}) => "routine", "__unknown__" => true}
+      run = replay_rival(slot, rival, journal(2))
+
+      assert run.counts["unknown_candidate"] == 1
+      assert run.gate == :fail
+      assert "unknown where the current candidate answered: 1" in run.gate_reasons
+    end
+
+    test "a journal none of whose rows reproduce does not pass" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine"}
+      {slot, candidate} = promoted_slot("shadow-run.nothing-compared", answers)
+      answered_row(slot, candidate, 1, %{"q" => 1}, "something else")
+
+      run = replay_rival(slot, answers, journal(1))
+
+      assert run.counts["unreproducible"] == 1
+      assert run.gate == :fail
+      assert "agreed: 0 of the 1 required" in run.gate_reasons
+    end
+  end
+
+  describe "the improves gate" do
+    test "passes on the held-out verdict the candidate was stored with" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine"}
+      {slot, candidate} = promoted_slot("shadow-run.improves", answers)
+      answered_row(slot, candidate, 1, %{"q" => 1}, "routine")
+
+      run =
+        replay_rival(slot, answers, journal(1),
+          claim: :improves,
+          acceptance: %{"held_out" => %{"verdict" => "better"}, "min_cases" => 1}
+        )
+
+      assert run.gate == :pass
+    end
+
+    test "fails on a held-out verdict of worse, and on none" do
+      answers = %{Jcs.encode(%{"q" => 1}) => "routine"}
+      {slot, candidate} = promoted_slot("shadow-run.improves-not", answers)
+      answered_row(slot, candidate, 1, %{"q" => 1}, "routine")
+
+      for acceptance <- [%{"held_out" => %{"verdict" => "worse"}}, %{}] do
+        run =
+          replay_rival(slot, answers, journal(1), claim: :improves, acceptance: acceptance)
+
+        assert run.gate == :fail
+      end
+    end
+  end
+
+  describe "a journal over more than one epoch" do
+    test "is counted, replayed and read by :range in full" do
+      slot = Acts.open_slot!("shadow-run.epochs")
+      answers = Map.new(1..4, &{Jcs.encode(%{"q" => &1}), "routine"})
+      candidate = Acts.propose!(slot, locator: %{"answers" => answers})
+      {:ok, candidate} = Acts.verify(candidate)
+      Proposals.set(candidate.proposal["id"], :passed, :approved)
+
+      # Sequence numbers start again in epoch 1, so its rows are numbered below
+      # the first row of the range.
+      for {epoch, seq, q} <- [{0, 5, 1}, {0, 6, 2}, {1, 1, 3}, {1, 2, 4}] do
+        result = %{"status" => "answered", "value" => "routine", "residual" => nil}
+        seam_row(slot, candidate, seq, %{"q" => q}, result, epoch)
+      end
+
+      {:ok, slot} = Acts.build_shadow(slot, candidate)
+      run = shadow_run_for(candidate.id)
+      assert run.journal["n"] == 4
+
+      {:ok, _run} = ShadowRunner.replay(run)
+      run = shadow_run_for(candidate.id)
+      assert run.complete
+      assert run.counts["n"] == 4
+      assert run.gate == :pass
+
+      ranged =
+        SeamRow
+        |> Ash.Query.for_read(:range, %{
+          slot_id: slot.id,
+          from_epoch: 0,
+          from_seq: 6,
+          to_epoch: 1,
+          to_seq: 1
+        })
+        |> Ash.Query.sort(epoch: :asc, seq: :asc)
+        |> Ash.read!(authorize?: false)
+
+      assert Enum.map(ranged, &{&1.epoch, &1.seq}) == [{0, 6}, {1, 1}]
+
+      assert {:ok, %{epoch: 1}} = Acts.promote(slot, candidate)
+    end
+  end
+
   describe "the :fail act" do
     test "errored is inconclusive and never a compare" do
       {slot, _candidate} =
@@ -142,6 +271,15 @@ defmodule AshPromotion.ShadowRunTest do
     {slot, candidate}
   end
 
+  # Proposes a rival with these answers, replays it over `journal` and reads the run back.
+  defp replay_rival(slot, answers, journal, opts \\ []) do
+    rival = Acts.propose!(slot, [locator: %{"answers" => answers}] ++ opts)
+    {:ok, rival} = Acts.verify(rival)
+    run = Acts.start_shadow_run!(slot, rival, journal)
+    {:ok, _run} = ShadowRunner.replay(run)
+    Ash.get!(ShadowRun, run.id, authorize?: false)
+  end
+
   defp journal(to_seq) do
     %{"from_epoch" => 0, "from_seq" => 1, "to_epoch" => 0, "to_seq" => to_seq, "n" => to_seq}
   end
@@ -160,12 +298,12 @@ defmodule AshPromotion.ShadowRunTest do
     seam_row(slot, candidate, seq, request, result)
   end
 
-  defp seam_row(slot, candidate, seq, request, result) do
+  defp seam_row(slot, candidate, seq, request, result, epoch \\ 0) do
     Ash.create!(
       SeamRow,
       %{
         slot_id: slot.id,
-        epoch: 0,
+        epoch: epoch,
         seq: seq,
         request_id: Ash.UUID.generate(),
         request: request,

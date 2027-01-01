@@ -12,8 +12,6 @@ defmodule AshPromotion.SeamRow do
 
   use Spark.Dsl.Fragment, of: Ash.Resource
 
-  require Ash.Query
-
   actions do
     default_accept []
     defaults [:read]
@@ -55,20 +53,15 @@ defmodule AshPromotion.SeamRow do
     end
 
     read :range do
-      description "The replay window: rows of one slot between sequence bounds."
+      description "The replay window: rows of one slot between two `(epoch, seq)` positions, both included."
       argument :slot_id, :uuid, allow_nil?: false
       argument :from_epoch, :integer, allow_nil?: false
       argument :to_epoch, :integer, allow_nil?: false
       argument :from_seq, :integer, allow_nil?: false
       argument :to_seq, :integer, allow_nil?: false
 
-      prepare fn query, argument ->
-        Ash.Query.filter(
-          query,
-          slot_id == ^argument.arguments.slot_id and epoch >= ^argument.arguments.from_epoch and
-            epoch <= ^argument.arguments.to_epoch and seq >= ^argument.arguments.from_seq and
-            seq <= ^argument.arguments.to_seq
-        )
+      prepare fn query, _context ->
+        AshPromotion.SeamRange.within(query, query.arguments.slot_id, query.arguments)
       end
     end
   end

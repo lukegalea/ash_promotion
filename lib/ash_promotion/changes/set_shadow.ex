@@ -79,11 +79,12 @@ defmodule AshPromotion.Changes.SetShadow do
 
       n =
         seam_row
-        |> Ash.Query.new()
-        |> Ash.Query.filter(
-          slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
-            seq >= ^from_seq and seq <= ^to_seq
-        )
+        |> AshPromotion.SeamRange.within(slot_id, %{
+          from_epoch: from_epoch,
+          from_seq: from_seq,
+          to_epoch: to_epoch,
+          to_seq: to_seq
+        })
         |> Ash.count!(authorize?: false)
 
       %{

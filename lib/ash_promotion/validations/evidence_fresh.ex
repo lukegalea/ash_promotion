@@ -87,34 +87,13 @@ defmodule AshPromotion.Validations.EvidenceFresh do
   defp journal_fresh?(slot, run) do
     journal = run.journal || %{}
 
-    with %{
-           "from_epoch" => from_epoch,
-           "from_seq" => from_seq,
-           "to_epoch" => to_epoch,
-           "to_seq" => to_seq,
-           "digest" => digest,
-           "n" => n
-         } <- journal,
-         {:ok, rows} <- seam_rows(slot, from_epoch, from_seq, to_epoch, to_seq),
+    with %{"digest" => digest, "n" => n} <- journal,
+         {:ok, rows} <- AshPromotion.SeamRange.rows(slot.id, journal),
          true <- length(rows) == n,
          true <- AshPromotion.ShadowRunner.journal_digest(rows) == digest do
       :ok
     else
       _ -> {:error, {:stale, :journal_changed}}
     end
-  end
-
-  defp seam_rows(slot, from_epoch, from_seq, to_epoch, to_seq) do
-    slot_id = slot.id
-
-    AshPromotion.Info.seam_row()
-    |> Ash.Query.new()
-    |> Ash.Query.filter(
-      expr(
-        slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
-          seq >= ^from_seq and seq <= ^to_seq
-      )
-    )
-    |> Ash.read(authorize?: false)
   end
 end
