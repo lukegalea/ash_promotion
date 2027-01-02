@@ -330,7 +330,7 @@ async def test_mister_registers(dut):
     # each trailing word restarts a load; the idle timeout abandons the last
     # partial one and the bank keeps serving its previous image
     await dev.select_bank(0)
-    await dev.stream_image(bad, drain=200)
+    await dev.stream_image(bad, drain=4200)
     await dev.evaluate([1, 1])
     await dev.expect(0, 0)
 
