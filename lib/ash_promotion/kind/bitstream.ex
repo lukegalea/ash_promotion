@@ -37,25 +37,23 @@ defmodule AshPromotion.Kind.Bitstream do
     decoder_opts = candidate.decoder_opts || %{}
     path = path_of(locator)
 
-    cond do
-      is_nil(path) ->
-        {:error, {:artifact_missing_locator, "path"}}
-
-      true ->
-        with {:ok, binary} <- read(path),
-             hash = sha256(binary),
-             :ok <- check_hash(artifact, hash),
-             %{generation: generation} <- Device.status() do
-          {:ok,
-           %{
-             binary: binary,
-             path: path,
-             hash: hash,
-             generation: generation,
-             loader: loader_of(decoder_opts),
-             fpga: maybe_prepare_image(candidate)
-           }}
-        end
+    if is_nil(path) do
+      {:error, {:artifact_missing_locator, "path"}}
+    else
+      with {:ok, binary} <- read(path),
+           hash = sha256(binary),
+           :ok <- check_hash(artifact, hash),
+           %{generation: generation} <- Device.status() do
+        {:ok,
+         %{
+           binary: binary,
+           path: path,
+           hash: hash,
+           generation: generation,
+           loader: loader_of(decoder_opts),
+           fpga: maybe_prepare_image(candidate)
+         }}
+      end
     end
   end
 
@@ -177,9 +175,8 @@ defmodule AshPromotion.Kind.Bitstream do
     firmware = Map.get(opts, "firmware", "/sys/class/fpga_manager/fpga0/firmware")
     state_file = Map.get(opts, "state", "/sys/class/fpga_manager/fpga0/state")
 
-    with :ok <- File.write(firmware, prepared.path),
-         :ok <- wait_operating(state_file, deadline(ctx)) do
-      :ok
+    with :ok <- File.write(firmware, prepared.path) do
+      wait_operating(state_file, deadline(ctx))
     end
   end
 
