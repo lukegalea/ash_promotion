@@ -294,8 +294,8 @@ module table_engine #(
   // self-healing: a load that receives no stream word for 128 clocks aborts,
   // leaving the bank untouched (an aborted or malformed stream cannot wedge
   // the parser against the next image)
-  reg [15:0] load_idle;
-  wire ld_starved = ld_active && !bf_push && (load_idle == 16'hFFFF) &&
+  reg [11:0] load_idle;
+  wire ld_starved = ld_active && !bf_push && (load_idle == 12'hFFF) &&
                     (load_state == LD_HDR   || load_state == LD_FIELD ||
                      load_state == LD_SYMBOL || load_state == LD_OUTCOME ||
                      load_state == LD_ROWHDR || load_state == LD_COMP);
@@ -505,7 +505,7 @@ module table_engine #(
       load_state <= LD_IDLE;
       load_bank <= 1'b0;
       pend_slot <= 1'b0;
-      load_idle <= 16'd0;
+      load_idle <= 12'd0;
       hdr_b <= 4'd0; hdr_magic <= 32'd0; hdr_bad <= 1'b0;
       p_n_fields <= 8'd0; p_n_outcomes <= 8'd0; p_default <= 8'd0;
       p_rows_hi <= 8'd0; p_ns_hi <= 8'd0;
@@ -675,8 +675,8 @@ module table_engine #(
         btail <= btail + 5'd4;
       end
       if (ld_consume) bhead <= bhead + 5'd1;
-      if (bf_push) load_idle <= 16'd0;
-      else if (ld_active && (load_idle != 16'hFFFF)) load_idle <= load_idle + 16'd1;
+      if (bf_push) load_idle <= 12'd0;
+      else if (ld_active && (load_idle != 12'hFFF)) load_idle <= load_idle + 12'd1;
       // one writer of the byte count: pushes add four, consumed bytes drop one
       if (bf_push && ld_consume) bcount <= bcount + 5'd3;
       else if (bf_push) bcount <= bcount + 5'd4;
