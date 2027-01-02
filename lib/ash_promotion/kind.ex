@@ -60,6 +60,7 @@ defmodule AshPromotion.Kind do
     model: AshPromotion.Kind.Model,
     beam: AshPromotion.Kind.Beam,
     fpga: AshPromotion.Kind.Fpga,
+    bitstream: AshPromotion.Kind.Bitstream,
     projection: AshPromotion.Kind.Projection
   }
 
