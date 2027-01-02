@@ -133,7 +133,8 @@ defmodule AshPromotion.Kind.Bitstream do
   defp loader_of(decoder_opts), do: Map.get(decoder_opts, "loader") || "attended"
 
   defp effective_loader(prepared, ctx) do
-    ctx[:decoder_opts] || %{} |> Map.get("loader") || prepared.loader
+    opts = ctx[:decoder_opts] || %{}
+    Map.get(opts, "loader") || prepared.loader
   end
 
   defp maybe_prepare_image(candidate) do
