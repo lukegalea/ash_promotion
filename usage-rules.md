@@ -34,5 +34,9 @@
   prepare.
 - A candidate's `acceptance` map is written at `propose` and never edited after `verify`: change the gate
   by proposing a new candidate, not by editing the old gate.
+- The bitstream kind (`AshPromotion.Kind.Bitstream`, kind `:bitstream`) is the fabric image itself:
+  `prepare/2` checks the `.rbf` at `locator.path` against `content_hash`; `activate/2` with the attended
+  loader prints the `load_core` line and waits for the device generation to change (it never opens
+  `/dev/MiSTer_cmd`).
 - Telemetry carries case ids only on spans and `SeamRow` rows — never as metric labels.
 - Run `mix ash.codegen` in the host after fragment changes; the package ships no migrations of its own.
