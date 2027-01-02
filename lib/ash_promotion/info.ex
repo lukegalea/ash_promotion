@@ -40,17 +40,4 @@ defmodule AshPromotion.Info do
       _ -> AshPromotion.Residual.None
     end
   end
-
-  @doc "The configured device {module, opts}, or the default `AshPromotion.Device.Sim`."
-  @spec device!() :: {module(), keyword()}
-  def device! do
-    case Application.get_env(:ash_promotion, :device, {AshPromotion.Device.Sim, []}) do
-      {module, opts} when is_atom(module) and is_list(opts) ->
-        {module, opts}
-
-      other ->
-        raise ArgumentError,
-              "config :ash_promotion, device: expected {module, opts}, got #{inspect(other)}"
-    end
-  end
 end

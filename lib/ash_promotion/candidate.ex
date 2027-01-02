@@ -44,6 +44,7 @@ defmodule AshPromotion.Candidate do
         :manifest_digest
       ]
 
+      validate AshPromotion.Validations.KnownKind
       change AshPromotion.Changes.NextSequence
     end
 
@@ -145,7 +146,8 @@ defmodule AshPromotion.Candidate do
     attribute :kind, :atom do
       allow_nil? false
       public? true
-      constraints one_of: [:rule, :model, :beam, :fpga, :bitstream, :projection]
+
+      description "The kind of implementation: a shipped kind, a registered companion kind, or any atom paired with an explicit decoder."
     end
 
     attribute :artifact, :map do

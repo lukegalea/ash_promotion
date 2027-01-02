@@ -5,7 +5,9 @@ defmodule AshPromotion.Kind do
   One module per kind. `AshPromotion.Kind.for/1` maps a candidate's `kind` to
   the default module; a candidate may name its own decoder instead
   (`candidate.decoder`), which is how a host ships a private decoder (and how
-  tests stand in for kinds this package does not ship yet).
+  tests stand in for kinds this package does not ship). A companion package
+  registers its decoders in `config :ash_promotion, kinds: %{kind => module}`
+  — `ash_promotion_device` registers `:fpga` and `:bitstream` that way.
 
   Callbacks, and what each may never do:
 
@@ -59,17 +61,38 @@ defmodule AshPromotion.Kind do
     rule: AshPromotion.Kind.Rule,
     model: AshPromotion.Kind.Model,
     beam: AshPromotion.Kind.Beam,
-    fpga: AshPromotion.Kind.Fpga,
-    bitstream: AshPromotion.Kind.Bitstream,
     projection: AshPromotion.Kind.Projection
   }
 
-  @doc "The default decoder module for `kind`, or {:error, {:no_decoder, kind}}."
+  @doc """
+  The default decoder module for `kind`, or `{:error, {:no_decoder, kind}}`.
+
+  The four shipped kinds resolve without configuration. A companion package
+  registers its decoders in `config :ash_promotion, kinds: %{kind => module}`;
+  a configured module wins over a shipped default.
+  """
   @spec for(atom()) :: {:ok, module()} | {:error, {:no_decoder, atom()}}
-  def for(kind) when is_map_key(@default_decoders, kind),
-    do: {:ok, Map.fetch!(@default_decoders, kind)}
+  def for(kind) when is_atom(kind) do
+    case configured(kind) || Map.get(@default_decoders, kind) do
+      nil -> {:error, {:no_decoder, kind}}
+      module -> {:ok, module}
+    end
+  end
 
   def for(kind), do: {:error, {:no_decoder, kind}}
+
+  defp configured(kind) do
+    case Application.get_env(:ash_promotion, :kinds, %{}) do
+      kinds when is_map(kinds) ->
+        case Map.get(kinds, kind) do
+          module when is_atom(module) and not is_nil(module) -> module
+          _other -> nil
+        end
+
+      _other ->
+        nil
+    end
+  end
 
   @doc """
   Resolves a candidate's decoder: the candidate's own `decoder` module when set,

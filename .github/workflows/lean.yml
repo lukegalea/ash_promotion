@@ -27,50 +27,6 @@ jobs:
       postgres: true
       postgres-image: "postgres:18"
       pre-ci-script: scripts/pre-ci
-  # W6a: the RTL in simulation — Verilator lint, the cocotb testbench over
-  # wire_golden.jsonl and the device-register scenarios, and the bounded
-  # formal proofs (sby absent on the runner, so the proofs degrade to an
-  # honest notice; they run in the local toolchain).
-  rtl:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: HDL toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends verilator iverilog z3
-      - name: cocotb (pinned)
-        run: |
-          python3 -m venv .venv-rtl
-          .venv-rtl/bin/pip install 'cocotb==1.9.2'
-          echo "$PWD/.venv-rtl/bin" >> "$GITHUB_PATH"
-      - name: RTL check (lint + testbench)
-        run: make -C rtl check
-      - name: RTL golden replay
-        run: make -C rtl replay
-      - name: RTL bounded formal
-        run: make -C rtl formal
-  # W6b: the ARM-side bridge daemon — Go must vet clean, pass its protocol
-  # smoke (loopback, no board) and cross-compile to the static armv7 binary
-  # that ships, so the daemon never rots between bench sessions.
-  bridge:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-      - name: Go vet, protocol tests, static armv7 build
-        working-directory: bridge
-        run: |
-          go vet ./...
-          go test ./...
-          make build
-      - name: md5 receipt
-        working-directory: bridge
-        run: cat mister_bridge.md5
 
   # A module or task the usage rules name must exist, and a change to what lib/
   # offers its callers comes with a change to usage-rules.md, or a commit
@@ -91,7 +47,7 @@ jobs:
   # The only required check. A suite that was skipped, failed or cancelled turns it red.
   gate:
     if: always()
-    needs: [lib, rtl, bridge, usage-rules]
+    needs: [lib, usage-rules]
     runs-on: ubuntu-latest
     steps:
       - env:

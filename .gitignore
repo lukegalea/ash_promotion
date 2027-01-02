@@ -10,11 +10,3 @@ erl_crash.dump
 /.expert/
 /devenv/
 .elixir_ls
-/rtl/sim_build/
-/rtl/formal/table_engine/
-/rtl/tb/__pycache__/
-/rtl/results.xml
-
-# the bridge build artifacts (make -C bridge build)
-bridge/mister_bridge
-bridge/mister_bridge.md5
