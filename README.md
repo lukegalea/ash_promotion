@@ -1,7 +1,8 @@
 # AshPromotion
 
-One promotion lifecycle for any versioned implementation — rules, model profiles, BEAM code, FPGA
-artifacts, event-sourced projections.
+One promotion lifecycle for any versioned implementation — rules, model profiles, BEAM code,
+event-sourced projections, and (through the companion `ash_promotion_device` package) FPGA
+artifacts and fabric bitstreams.
 
 A **slot** is a named implementation point that serves one current implementation and changes only by
 promotion. A slot holds at most three candidates: one `shadow`, one `current`, one `retired` (the
@@ -50,10 +51,7 @@ A kind is an adapter implementing `AshPromotion.Kind` (`prepare / evaluate / agr
 references / release / live_shadow?`). Shipped: `AshPromotion.Kind.Rule` (an `AshRules` bundle,
 optional dependency `:ash_rules`), `AshPromotion.Kind.Model` (an `AshJudgments` question_version
 with a pinned profile, optional dependency `:ash_judgments` — a shadow evaluation records a
-`mode: :shadow` row with `shadow_of`, never banded, never materialised) and `AshPromotion.Kind.Fpga`
-(a wire v1 `table_image`, answered by an `AshPromotion.Device` — the double-banked
-`AshPromotion.Device.Sim` by default, the same behaviour a board bridge implements; the lowering
-`AshPromotion.Fpga.Image.lower/2` refuses anything outside the conjunction subset) and
+`mode: :shadow` row with `shadow_of`, never banded, never materialised),
 `AshPromotion.Kind.Beam` (a BEAM module named by md5, prepared in a `:peer` VM the host
 builder boots from the artifact's `ref` — `AshPromotion.Kind.Beam.Builder`, `config
 :ash_promotion, beam_builder:` — answered from that peer, cut over by `:code.load_binary/3`
@@ -70,8 +68,34 @@ to the convention. No mix dependency: upstream the convention is split between t
 release and the projection fork, so the dep is host-supplied and every dispatch is
 load-guarded (`{:error, :ash_events_projections_not_loaded}`); the full delegation proof
 (real projectors through promote/rollback) runs where both deps coexist).
-A host may ship its own decoder module per candidate (`decoder`
-attribute); the default comes from `AshPromotion.Kind.for/1`.
+
+The kind vocabulary is open. A host may ship its own decoder module per candidate (`decoder`
+attribute), and a companion package registers its decoders in
+`config :ash_promotion, kinds: %{kind => module}`; `AshPromotion.Kind.for/1` resolves a shipped
+kind or a registered one (a configured module wins over a shipped default). A candidate whose
+kind has neither a decoder of its own nor a resolvable default is refused at `:propose`.
+
+## Device and FPGA kinds
+
+The FPGA and device material lives in its own package,
+[`ash_promotion_device`](https://github.com/lukegalea/ash_promotion_device): the device contract
+(`AshPromotion.Device`), its double-banked simulation (`AshPromotion.Device.Sim`) and board bridge
+(`AshPromotion.Device.Bridge`), wire format v1 (`AshPromotion.Fpga.Wire`), the rule-set lowering
+(`AshPromotion.Fpga.Image`), and the two kinds `AshPromotion.Kind.Fpga` and
+`AshPromotion.Kind.Bitstream`. A host using them adds that dependency, registers the kinds:
+
+```elixir
+config :ash_promotion,
+  kinds: %{
+    fpga: AshPromotion.Kind.Fpga,
+    bitstream: AshPromotion.Kind.Bitstream
+  }
+
+config :ash_promotion_device, device: {AshPromotion.Device.Sim, []}
+```
+
+The RTL (`rtl/`), the ARM bridge daemon (`bridge/`), the golden wire corpus and their CI jobs
+live in that package too.
 
 ## Dispatch
 
@@ -109,74 +133,6 @@ every same-identifier entity with the fragment's values, leaving duplicates behi
 
 **DDL note:** the slot fragment carries a new `drift_max` float column (`nil` = no reopen). Hosts run
 `mix ash.codegen` after pulling this change and migrate.
-
-## RTL (W6a)
-
-`rtl/table_engine.sv` is the wire-v1 table engine in RTL: an Avalon-MM slave
-that transcribes `AshPromotion.Fpga.Wire`'s image bytes, packet words and
-three-valued row evaluation, and mirrors the double-banked device behaviour of
-`AshPromotion.Device.Sim` (epoch, generation, per-bank in-flight, dropped,
-release refused while in flight). Its register map is the interface the board
-bridge (W6b) talks; the module header is the contract. The cocotb testbench
-(`rtl/tb/tb_table_engine.py`) replays `test/support/fpga/wire_golden.jsonl` —
-the same golden file the Elixir wire tests read — and exercises the bank
-semantics; `rtl/tb/image_builder.py` is the byte-level transcription of
-`encode_image`/`encode_packet` (asserted against the golden file before any
-vector is driven). `make check` lints (Verilator + Icarus) and runs the
-testbench, `make replay` runs the golden replay alone, `make formal` runs the
-bounded SymbiYosys proofs (`rtl/formal/table_engine.sby`: in-flight never
-underflows, a refused release never unloads a bank, the completion trace
-never overwrites an unread entry) — reported as `Bounded (depth 64)`, never
-claimed as unconstrained proof, and degraded to a notice where sby is absent.
-All three run in the `rtl` job of the Lean CI workflow.
-
-## The DE10 top and the board bridge (W6b, board-free half)
-
-Everything the one attended `load_core` needs, proven without a board. The
-fabric side (`rtl/mister/`): `mister_table_engine_top.sv` wraps the W6a
-engine — instantiated at the wire-v1 image cap, its dual-bank image state in
-on-chip memory (≈ 342 Kib ≈ 41.8 KiB against the 5CSEBA6's 270 M10K blocks;
-the arithmetic is in `rtl/mister/README.md`) — behind
-`mister_axi_adapter.sv`, an AXI-Lite → Avalon adapter for the Cyclone V
-lightweight bridge. The HPS reaches every register at `0xFF200000 + 4*reg`
-(the full map is the README's table); one clock domain, the HPS-to-FPGA
-interface clock at its natural 50 MHz (the engine's timing constants are
-quoted there); no pin constraints and no Quartus project here — the
-owner-side project is gated on the W6b rules of engagement. Both files lint
-standalone (Verilator + Icarus) and the top runs the golden replay and the
-device-register scenarios through its real AXI interface
-(`make -C rtl mister`, the `rtl` CI job).
-
-The ARM side (`bridge/`): `mister_bridge`, a static ARMv7 Go binary (the
-device's proven recipe: `CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7`, md5
-receipt via `make -C bridge build`) that mmaps `/dev/mem` at `0xFF200000`
-and serves line-delimited JSON on TCP `:4317` — `hello`, `load` (bank,
-base64 image), `eval` (packet words), `activate`, `status`, `release`;
-every response carries `id`, `ok`, `generation`, `epoch`, `tick`. Its
-generation composes the fabric GENERATION register with a per-boot id and a
-reset nonce, so it changes when the daemon restarts *and* when the fabric
-changes under a surviving daemon. The daemon never touches
-`/dev/MiSTer_cmd` — loading a core is the owner's attended act. CI builds
-and vets it and runs its loopback protocol smoke (`go test`) in the new
-`bridge` job; Go compiles nowhere else.
-
-The package side: `AshPromotion.Device.Bridge` implements the Device
-behaviour over `gen_tcp` to the daemon —
-`config :ash_promotion, device: {AshPromotion.Device.Bridge, url: "host:4317"}`
-— mirroring the Sim register for register: in-flight windows in
-`AshPromotion.Counters` with `park/3` as the observable hook, load and
-release refused while a bank's window is open, connection loss answered
-`{:error, :bridge_down}` (the next call reconnects and re-greets; a
-restarted daemon answers under a new generation — the drift signal), and a
-line the protocol cannot parse is `{:error, {:bridge_protocol, reason}}`.
-Its tests run against a scripted gen_tcp daemon
-(`Promotion.Test.ScriptedBridge`) that speaks the protocol from a canned
-script and answers evals through the same `Wire` encoder the board runs —
-loopback only, no Go, no board in the test suite.
-
-What remains owner-side: the Quartus project and pin constraints (rules of
-engagement), the one attended `load_core` of `ShiftLeft_<date>.rbf`, and
-`mix ash_promotion.board_check` afterwards.
 
 ## Invariants
 
@@ -223,7 +179,7 @@ config :ash_promotion,
   proposal: MyApp.Promotion.Proposals,      # AshPromotion.Proposal
   residual: MyApp.Promotion.Residual,       # AshPromotion.Residual (default: none)
   release_manifest: MyApp.ReleaseManifest,  # AshAgent.ReleaseManifest-shaped active/2
-  device: {MyApp.Device, []}                # AshPromotion.Device (default: Sim)
+  kinds: %{}                                # companion kind decoders: %{kind => module}
 ```
 
 ## Pins

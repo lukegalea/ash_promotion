@@ -42,9 +42,9 @@
   the approver that nothing was compared, or state `min_cases` at `propose` to refuse it.
 - Read a range of seam rows through the `:range` action or `AshPromotion.SeamRange`, never with separate
   bounds on `epoch` and `seq`: sequence numbers start again in each epoch.
-- The bitstream kind (`AshPromotion.Kind.Bitstream`, kind `:bitstream`) is the fabric image itself:
-  `prepare/2` checks the `.rbf` at `locator.path` against `content_hash`; `activate/2` with the attended
-  loader prints the `load_core` line and waits for the device generation to change (it never opens
-  `/dev/MiSTer_cmd`).
+- The kind vocabulary is open: a host-private decoder goes on the candidate's `decoder` attribute, and a
+  companion package registers its kind decoders in `config :ash_promotion, kinds: %{kind => module}`.
+  `AshPromotion.Kind.for/1` resolves a shipped kind or a registered one; a candidate with a kind that
+  resolves to neither and no explicit decoder is refused at `:propose` (`{:unknown_kind, kind}`).
 - Telemetry carries case ids only on spans and `SeamRow` rows — never as metric labels.
 - Run `mix ash.codegen` in the host after fragment changes; the package ships no migrations of its own.

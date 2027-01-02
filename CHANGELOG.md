@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Moved: the device and FPGA material now lives in the companion package `ash_promotion_device` —
+`AshPromotion.Device`, `AshPromotion.Device.Sim`, `AshPromotion.Device.Bridge`,
+`AshPromotion.Fpga.Wire`, `AshPromotion.Fpga.Image`, `AshPromotion.Kind.Fpga`,
+`AshPromotion.Kind.Bitstream`, the RTL (`rtl/`), the ARM bridge daemon (`bridge/`), the golden
+wire corpus and their CI jobs. This package keeps the generic lifecycle: slot, candidate, shadow,
+sweep, and the rule, model, beam and projection kinds. `AshPromotion.Kind.for/1` no longer knows
+`:fpga` or `:bitstream`; a companion package registers its decoders in
+`config :ash_promotion, kinds: %{kind => module}`. The candidate `kind` attribute is now an open
+atom validated at `:propose` (`AshPromotion.Validations.KnownKind`: a shipped or registered
+decoder, or an explicit `decoder`), and the device configuration moved to
+`config :ash_promotion_device, device:` with `AshPromotion.Device.config!/0`.
+
 Fixed: a shadow run no longer passes on cases it did not compare. The `:equivalent` gate looked only at
 `diverge` and `agree`, so one agreeing case passed a candidate that errored on all the others. Now an
 errored case makes the run `:inconclusive`, an unknown where the current candidate answered fails it, and
