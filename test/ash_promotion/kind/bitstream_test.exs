@@ -17,14 +17,24 @@ defmodule AshPromotion.KindBitstreamTest do
   end
 
   defp candidate(path, opts \\ []) do
-    hash = :crypto.hash(:sha256, File.read!(path)) |> Base.encode16(case: :lower)
+    hash =
+      case Keyword.get(opts, :content_hash) do
+        nil ->
+          case File.read(path) do
+            {:ok, binary} -> :crypto.hash(:sha256, binary) |> Base.encode16(case: :lower)
+            _other -> String.duplicate("0", 64)
+          end
+
+        given ->
+          given
+      end
 
     %{
       artifact: %{
         "type" => "bitstream",
         "key" => "mister_table_engine",
         "version" => 1,
-        "content_hash" => Keyword.get(opts, :content_hash, hash),
+        "content_hash" => hash,
         "locator" => Keyword.get(opts, :locator, %{"path" => path})
       },
       decoder_opts: Keyword.get(opts, :decoder_opts, %{})
