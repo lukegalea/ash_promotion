@@ -13,15 +13,22 @@ defmodule AshPromotion.ShadowRunner do
        `complete: false`, `gate: :inconclusive` — errored is never counted as
        failed).
 
-  Gate: `claim: :equivalent` passes iff `diverge == 0` and the compared cases
-  meet `acceptance.min_cases`; `claim: :improves` passes iff the held-out
-  verdict recorded on the acceptance is met, every divergence class has the
-  person's acknowledged review, and `min_cases` is met.
+  Gate: `claim: :equivalent` fails when a case diverged or the candidate was
+  unknown where the current one answered, is inconclusive when a case errored
+  (it was never compared), and otherwise passes once `acceptance.min_cases`
+  cases agree. `claim: :improves` is inconclusive when a case errored, and
+  otherwise passes iff the held-out verdict recorded on the acceptance is met,
+  every divergence class has the person's acknowledged review, and `min_cases`
+  is met. Over a journal that holds rows, `min_cases` is never less than one.
+
+  An empty journal (the slot had no rows when the run was opened) has nothing to
+  compare, and an `:equivalent` run over it passes unless the acceptance states
+  `min_cases`. That is deliberate: it is how a new slot's first candidate is
+  promoted. The pass says nothing about the candidate's answers; `counts["n"]` is
+  `0`, and the person approving is the check.
   """
 
   alias AshPromotion.{Info, Packet}
-
-  require Ash.Query
 
   @spec replay(Ash.Resource.record(), keyword()) ::
           {:ok, Ash.Resource.record()} | {:error, term()}
@@ -111,26 +118,8 @@ defmodule AshPromotion.ShadowRunner do
   defp rows(_slot, nil), do: {:error, {:no_journal, :empty}}
 
   defp rows(slot, journal) do
-    case journal do
-      %{
-        "from_epoch" => from_epoch,
-        "from_seq" => from_seq,
-        "to_epoch" => to_epoch,
-        "to_seq" => to_seq
-      } ->
-        slot_id = slot.id
-
-        Info.seam_row()
-        |> Ash.Query.new()
-        |> Ash.Query.filter(
-          slot_id == ^slot_id and epoch >= ^from_epoch and epoch <= ^to_epoch and
-            seq >= ^from_seq and seq <= ^to_seq
-        )
-        |> Ash.Query.sort(epoch: :asc, seq: :asc)
-        |> Ash.read(authorize?: false)
-
-      _ ->
-        {:error, {:no_journal, :missing_bounds}}
+    with {:error, :missing_bounds} <- AshPromotion.SeamRange.rows(slot.id, journal) do
+      {:error, {:no_journal, :missing_bounds}}
     end
   end
 
@@ -269,33 +258,37 @@ defmodule AshPromotion.ShadowRunner do
 
   defp gate(candidate, counts) do
     acceptance = candidate.acceptance || %{}
-    min_cases = acceptance["min_cases"] || 0
 
     if candidate.claim == :equivalent do
-      equivalent_gate(counts, min_cases)
+      equivalent_gate(acceptance, counts)
     else
-      improves_gate(acceptance, counts, min_cases)
+      improves_gate(acceptance, counts)
     end
   end
 
-  defp equivalent_gate(counts, min_cases) do
-    if counts.diverge == 0 and counts.agree >= min_cases do
-      :pass
-    else
-      :fail
+  # An errored case was never compared, so a run that holds one proves nothing
+  # about equivalence either way: inconclusive, unless a compared case already
+  # disproved it. An unknown where the current candidate answered is not the same
+  # behaviour, so it disproves it.
+  defp equivalent_gate(acceptance, counts) do
+    cond do
+      counts.diverge > 0 or counts.unknown_candidate > 0 -> :fail
+      counts.errored > 0 -> :inconclusive
+      counts.agree >= min_cases(acceptance, counts) -> :pass
+      true -> :fail
     end
   end
 
-  defp improves_gate(acceptance, counts, min_cases) do
+  defp improves_gate(acceptance, counts) do
     held_out = acceptance["held_out"] || %{}
 
     cond do
       counts.errored > 0 ->
         :inconclusive
 
-      held_out["verdict"] in [:better, :equal] and
+      to_string(held_out["verdict"]) in ["better", "equal"] and
         (acceptance["review_divergence"] == true or counts.diverge == 0) and
-          counts.agree >= min_cases ->
+          counts.agree >= min_cases(acceptance, counts) ->
         :pass
 
       true ->
@@ -303,20 +296,31 @@ defmodule AshPromotion.ShadowRunner do
     end
   end
 
+  # The fewest agreeing cases that pass: what the acceptance states, and never
+  # fewer than one once the journal holds a row. An empty journal (a slot's first
+  # candidate) has nothing to agree with and passes unless the acceptance asks
+  # for cases.
+  defp min_cases(acceptance, counts) do
+    stated = acceptance["min_cases"] || 0
+    if counts.n > 0, do: max(stated, 1), else: stated
+  end
+
   defp reasons(_candidate, _counts, false), do: ["incomplete: row count short of the journal"]
 
   defp reasons(candidate, counts, true) do
-    base =
-      if counts.diverge > 0 do
-        ["diverged: #{counts.diverge}"]
-      else
-        []
-      end
+    equivalent? = candidate.claim == :equivalent
+    min_cases = min_cases(candidate.acceptance || %{}, counts)
 
-    if candidate.claim == :equivalent and counts.unreproducible > 0 do
-      base ++ ["unreproducible: #{counts.unreproducible} (excluded from the compare)"]
-    else
-      base
-    end
+    [
+      {counts.diverge > 0, "diverged: #{counts.diverge}"},
+      {counts.errored > 0, "errored: #{counts.errored} (never compared)"},
+      {equivalent? and counts.unknown_candidate > 0,
+       "unknown where the current candidate answered: #{counts.unknown_candidate}"},
+      {counts.agree < min_cases, "agreed: #{counts.agree} of the #{min_cases} required"},
+      {equivalent? and counts.unreproducible > 0,
+       "unreproducible: #{counts.unreproducible} (excluded from the compare)"}
+    ]
+    |> Enum.filter(&elem(&1, 0))
+    |> Enum.map(&elem(&1, 1))
   end
 end

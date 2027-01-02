@@ -34,6 +34,14 @@
   prepare.
 - A candidate's `acceptance` map is written at `propose` and never edited after `verify`: change the gate
   by proposing a new candidate, not by editing the old gate.
+- A shadow run passes only on cases it compared. An errored case makes the run `:inconclusive`, and for
+  `claim: :equivalent` an unknown where the current candidate answered fails it. `min_cases` counts agreeing
+  cases and is at least one over a journal that holds rows: state the number your claim needs.
+- **A slot with no recorded rows passes an `:equivalent` run with nothing compared** (`counts["n"] == 0`), so
+  that a new slot's first candidate can be promoted. Never report that pass as evidence of equivalence: show
+  the approver that nothing was compared, or state `min_cases` at `propose` to refuse it.
+- Read a range of seam rows through the `:range` action or `AshPromotion.SeamRange`, never with separate
+  bounds on `epoch` and `seq`: sequence numbers start again in each epoch.
 - The bitstream kind (`AshPromotion.Kind.Bitstream`, kind `:bitstream`) is the fabric image itself:
   `prepare/2` checks the `.rbf` at `locator.path` against `content_hash`; `activate/2` with the attended
   loader prints the `load_core` line and waits for the device generation to change (it never opens

@@ -196,6 +196,20 @@ Each is a named test in this repository; each refusal is a plain tuple, shaped a
 | I9 | `unknown` is never coerced: it goes to the slot's residual route | — |
 | I10 | only a person (or a governed invocation a person approved) calls `promote`/`rollback`; machinery may propose, verify, shadow, purge | host effect declarations (`human_only` / `approval: :confirm`) |
 
+## What a shadow run proves when nothing was recorded
+
+A run compares the candidate with the seam rows the slot had when `build_shadow` opened it. **If the slot
+had none, nothing is compared, and a `claim: :equivalent` run still ends `complete` with `gate: :pass`.**
+This is deliberate: a new slot has no history, and its first candidate has to be promotable.
+
+- It applies to any candidate on a slot with no rows, not only to the first one.
+- Such a run is evidence that the candidate loads (`verify`), not that it answers correctly. The person who
+  approves the promotion is the only check on its answers. `counts["n"]` is `0` on the run: show it to them.
+- To require evidence, state `"min_cases"` in the candidate's `acceptance` when you propose it. The run
+  then fails until that many recorded cases agree, so the slot has to record some asks first.
+- Once the slot has one row, at least one case must agree, whatever `min_cases` says.
+- `claim: :improves` needs its held-out verdict either way.
+
 ## Configuration
 
 ```elixir

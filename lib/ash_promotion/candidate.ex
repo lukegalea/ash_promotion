@@ -201,7 +201,8 @@ defmodule AshPromotion.Candidate do
       description """
       The pre-registered gate: equivalent → diverge_max 0 + min_cases; improves →
       held_out verdict + interval + digest, unknown_gain_max, min_cases,
-      review_divergence.
+      review_divergence. Without min_cases, an equivalent candidate on a slot that
+      has recorded nothing passes with nothing compared.
       """
     end
 
