@@ -66,6 +66,17 @@ defmodule AshPromotion.KindBitstreamTest do
 
   test "evaluate without a table image is unknown (I9)", %{path: path} do
     {:ok, prepared} = Bitstream.prepare(candidate(path), %{})
-    assert :unknown = Bitstream.evaluate(prepared, %AshPromotion.Packet{payload: %{}}, %{})
+
+    packet = %AshPromotion.Packet{
+      request_id: "bt-1",
+      slot_key: "test",
+      epoch: 0,
+      candidate_id: "candidate-1",
+      artifact_digest: "digest",
+      needs: [],
+      payload: %{}
+    }
+
+    assert :unknown = Bitstream.evaluate(prepared, packet, %{})
   end
 end
