@@ -145,7 +145,7 @@ defmodule AshPromotion.Candidate do
     attribute :kind, :atom do
       allow_nil? false
       public? true
-      constraints one_of: [:rule, :model, :beam, :fpga, :projection]
+      constraints one_of: [:rule, :model, :beam, :fpga, :bitstream, :projection]
     end
 
     attribute :artifact, :map do

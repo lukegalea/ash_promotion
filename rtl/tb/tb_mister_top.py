@@ -58,6 +58,12 @@ class Axi:
     async def write(self, offset, data):
         d = self.dut
         d.axi_awaddr.value = offset & 0xFFFFFFFF
+        d.axi_awid.value = 0
+        d.axi_awlen.value = 0
+        d.axi_awsize.value = 2
+        d.axi_awburst.value = 1
+        d.axi_wstrb.value = 0xF
+        d.axi_wlast.value = 1
         d.axi_awvalid.value = 1
         d.axi_wdata.value = data & 0xFFFFFFFF
         d.axi_wvalid.value = 1
@@ -81,6 +87,10 @@ class Axi:
     async def read(self, offset):
         d = self.dut
         d.axi_araddr.value = offset & 0xFFFFFFFF
+        d.axi_arid.value = 0
+        d.axi_arlen.value = 0
+        d.axi_arsize.value = 2
+        d.axi_arburst.value = 1
         d.axi_arvalid.value = 1
         while True:
             await RisingEdge(d.clk)
@@ -320,7 +330,7 @@ async def test_mister_registers(dut):
     # each trailing word restarts a load; the idle timeout abandons the last
     # partial one and the bank keeps serving its previous image
     await dev.select_bank(0)
-    await dev.stream_image(bad, drain=200)
+    await dev.stream_image(bad, drain=4200)
     await dev.evaluate([1, 1])
     await dev.expect(0, 0)
 

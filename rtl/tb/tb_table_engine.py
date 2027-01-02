@@ -348,7 +348,7 @@ async def test_device_registers(dut):
     bad = b"XXXX" + bytes((i * 7 + 3) & 0xFF for i in range(40))
     # each trailing word restarts a load; the idle timeout abandons the last
     # partial one and the bank keeps serving its previous image
-    await dev.stream_image(bad, drain=150)
+    await dev.stream_image(bad, drain=4200)
 
     await dev.evaluate([1, 1])
     await dev.expect(0, 0)
